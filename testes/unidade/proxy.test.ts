@@ -1,11 +1,11 @@
 import { NextRequest } from 'next/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { config, middleware } from '@/middleware';
+import { config, proxy } from '@/proxy';
 
 afterEach(() => vi.unstubAllEnvs());
 
 function chamar(url: string, init?: ConstructorParameters<typeof NextRequest>[1]) {
-  return middleware(new NextRequest(url, init));
+  return proxy(new NextRequest(url, init));
 }
 
 describe('middleware de cabeçalhos', () => {

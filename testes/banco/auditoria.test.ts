@@ -90,10 +90,29 @@ describe('app.registrar_auditoria', () => {
     }
   });
 
-  it('recusa ação fora da lista permitida', async () => {
+  it('recusa ação fora da lista de 6 (inclusive login_falhou e portal_*) e consultório nulo (I-2)', async () => {
+    for (const acao of ['inventada', 'login_falhou', 'mfa_falhou', 'portal_acesso', 'portal_falhou', 'portal_bloqueado', 'login']) {
+      await expect(
+        comoPerfil(c.pg, como(c.usuarios.adminA), (tx) => tx.query(`select app.registrar_auditoria($1, $2, 'x', null)`, [c.A, acao])),
+        acao,
+      ).rejects.toMatchObject({ code: '22023' });
+    }
     await expect(
-      comoPerfil(c.pg, como(c.usuarios.adminA), (tx) => tx.query(`select app.registrar_auditoria($1, 'inventada', 'x', null)`, [c.A])),
-    ).rejects.toMatchObject({ code: '23514' });
+      comoPerfil(c.pg, como(c.usuarios.sozinho), (tx) => tx.query(`select app.registrar_auditoria(null, 'excluir', 'qualquer', null)`)),
+    ).rejects.toMatchObject({ code: '42501' });
+  });
+
+  it('evento sem consultório só entra pela função do serviço', async () => {
+    await expect(
+      comoPerfil(c.pg, como(c.usuarios.adminA), (tx) => tx.query(`select app.registrar_auditoria_sistema(null, 'sistema', 'login_falhou', 'sessao', null)`)),
+    ).rejects.toMatchObject({ code: '42501' });
+    await comoServico(c.pg, (tx) => tx.query(`select app.registrar_auditoria_sistema(null, 'sistema', 'login_falhou', 'sessao', null, '{"origem":"teste"}')`));
+    const r = await c.pg.query<{ ator_tipo: string; ator_user_id: string | null; consultorio_id: string | null }>(`select ator_tipo, ator_user_id, consultorio_id from app.auditoria where acao = 'login_falhou'`);
+    expect(r.rows).toEqual([{ ator_tipo: 'sistema', ator_user_id: null, consultorio_id: null }]);
+    await expect(comoServico(c.pg, (tx) => tx.query(`select app.registrar_auditoria_sistema(null, 'membro', 'login_falhou', 'sessao', null)`))).rejects.toMatchObject({ code: '22023' });
+    // nenhum consultório lê evento sem consultório
+    const lido = await comoPerfil(c.pg, como(c.usuarios.adminA), (tx) => tx.query(`select 1 from app.auditoria where acao = 'login_falhou'`));
+    expect(lido.rows).toHaveLength(0);
   });
 
   it('anon não executa as funções de auditoria', async () => {

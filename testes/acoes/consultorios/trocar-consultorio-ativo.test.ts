@@ -48,3 +48,28 @@ describe('trocarConsultorioAtivo', () => {
     }
   });
 });
+
+describe('M-1: falha ao gravar o cookie depois do commit', () => {
+  it('trocar, criar e aceitar não devolvem erro: a gravação já aconteceu e o cliente recebe o resultado', async () => {
+    const { criarConsultorio, aceitarConvite } = await import('@/server/acoes');
+    const { criarUsuario: novoUsuario } = await import('../../auxiliares/cenario');
+    const espiao = (await import('vitest')).vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    amb.sessao.definirConsultorioAtivo = async () => { throw new Error('cookie indisponível'); };
+    amb.sessao.entrar(amb.c.usuarios.adminA, amb.c.A);
+    expect(await trocarConsultorioAtivo({ consultorioId: amb.c.A })).toEqual({ ok: true, dados: { consultorioId: amb.c.A } });
+    const u = await novoUsuario(amb.c.pg, 'cookie.falha@example.com');
+    amb.sessao.entrar(u);
+    const r = await criarConsultorio({ nome: 'Clínica Cookie', slug: 'clinica-cookie' });
+    expect(r).toMatchObject({ ok: true });
+    await criarConviteParaAceitar(u);
+    expect(await aceitarConvite({ token: 'c'.repeat(43) })).toMatchObject({ ok: true });
+    expect(espiao.mock.calls.map((c) => String(c[0])).join('')).toContain('apos_commit');
+    espiao.mockRestore();
+  });
+});
+
+async function criarConviteParaAceitar(userId: string) {
+  const { criarConviteDireto } = await import('../../auxiliares/cenario');
+  const e = await amb.c.pg.query<{ email: string }>('select email from auth.users where id = $1', [userId]);
+  await criarConviteDireto(amb.c.pg, amb.c.B, amb.c.usuarios.adminB, e.rows[0]!.email, ['medico'], 'c'.repeat(43));
+}

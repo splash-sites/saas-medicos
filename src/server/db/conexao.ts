@@ -12,17 +12,20 @@ export function definirBanco(novo: Banco | null): void {
 }
 
 /**
- * Conexão da aplicação com o pooler do Supabase (modo transação). `prepare: false` é exigido
- * pelo modo transação. Uma conexão por instância serverless; o pooler divide o resto.
+ * Conexão da aplicação com o pooler do Supabase (modo transação). `prepare: false` é exigido pelo modo
+ * transação. Até 4 conexões por instância: na Vercel uma instância atende várias requisições ao mesmo
+ * tempo e cada transação prende uma conexão (I-5). `idle_timeout` fecha as ociosas. (`attachDatabasePool`,
+ * da Vercel, exige postgres.js 4: fica para depois da revisão do Rafael.) Com `DATABASE_SSL_CA` o certificado é conferido; sem ela, só cifra (M-2).
  */
 export function obterBanco(): Banco {
   if (!banco) {
-    const sql = postgres(lerAmbiente().DATABASE_URL, {
+    const env = lerAmbiente();
+    const sql = postgres(env.DATABASE_URL, {
       prepare: false,
-      max: 1,
+      max: 4,
       idle_timeout: 20,
       connect_timeout: 10,
-      ssl: 'require',
+      ssl: env.DATABASE_SSL_CA ? { ca: env.DATABASE_SSL_CA, rejectUnauthorized: true } : 'require',
     });
     banco = bancoDePostgres(sql);
   }

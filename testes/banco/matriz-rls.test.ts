@@ -137,6 +137,8 @@ describe('matriz de RLS', () => {
             const { sql, params } = instrucao(t, op);
             const r = await tentar(c.pg, perfil(p), sql, params);
             expect(r.permitido, `${t} ${p} ${op}: ${r.motivo} ${r.mensagem ?? ''}`).toBe(esperado);
+            // M-4: negado só vale se for "zero linhas" ou permissão negada (42501), nunca um erro qualquer.
+            if (!esperado) expect(r.motivo === 'zero' || r.codigo === '42501', `${t} ${p} ${op}: recusa por motivo errado (${r.codigo} ${r.mensagem})`).toBe(true);
           });
         }
       }
@@ -154,4 +156,24 @@ describe('matriz de RLS', () => {
     const r = await tentar(c.pg, { sub: randomUUID(), aal: 'aal2', papel: 'authenticated' }, 'select id from app.consultorios');
     expect(r.permitido).toBe(false);
   });
+
+  // M-5: colunas sem grant. O admin é o perfil mais forte e mesmo assim não altera estas.
+  const COLUNAS_PROIBIDAS: [string, string, unknown[]][] = [
+    ['consultorios.slug', `update app.consultorios set slug = 'trocado' where id = $1 returning id`, [() => c.A]],
+    ['consultorios.excluido_em', `update app.consultorios set excluido_em = now() where id = $1 returning id`, [() => c.A]],
+    ['consultorios.id', `update app.consultorios set id = gen_random_uuid() where id = $1 returning id`, [() => c.A]],
+    ['membros.user_id', `update app.membros set user_id = $2 where id = $1 returning id`, [() => c.membros.medicoA, () => c.usuarios.sozinho]],
+    ['membros.consultorio_id', `update app.membros set consultorio_id = $2 where id = $1 returning id`, [() => c.membros.medicoA, () => c.B]],
+    ['convites.token_hash', `update app.convites set token_hash = $2 where id = $1 returning id`, [() => c.conviteA, () => 'b'.repeat(64)]],
+    ['convites.aceito_em', `update app.convites set aceito_em = now() where id = $1 returning id`, [() => c.conviteA]],
+    ['convites.consultorio_id', `update app.convites set consultorio_id = $2 where id = $1 returning id`, [() => c.conviteA, () => c.B]],
+    ['profissionais.consultorio_id', `update app.profissionais set consultorio_id = $2 where id = $1 returning id`, [() => c.profissionalA, () => c.B]],
+  ];
+  for (const [rotulo, sql, params] of COLUNAS_PROIBIDAS) {
+    it(`admin A em coluna sem permissão: ${rotulo} -> 42501`, async () => {
+      const valores = params.map((p) => (typeof p === 'function' ? (p as () => unknown)() : p));
+      const r = await tentar(c.pg, perfil('admin'), sql, valores);
+      expect(r.codigo, `${rotulo}: ${r.mensagem}`).toBe('42501');
+    });
+  }
 });

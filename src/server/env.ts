@@ -10,6 +10,8 @@ const esquema = z.object({
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().min(1),
   DATABASE_URL: z.string().min(1),
   APP_URL: z.url(),
+  /** CA do pooler do Supabase (PEM). Se existir, a conexão confere o certificado (M-2). */
+  DATABASE_SSL_CA: z.string().min(1).optional(),
   SUPABASE_SECRET_KEY: z.string().min(1).optional(),
   SUPABASE_JWT_ISSUER: z.string().min(1).optional(),
   SUPABASE_JWKS_URL: z.string().min(1).optional(),

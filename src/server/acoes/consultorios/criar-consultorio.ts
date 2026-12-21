@@ -9,12 +9,13 @@ export const criarConsultorio = acao({
   nome: 'criarConsultorio',
   entrada: criarConsultorioEntrada,
   escopo: 'usuario',
-  limite: ({ userId }) => ({ chave: `criar_consultorio:${userId}`, maximo: 5, janelaSegundos: 3600 }),
+  limite: () => ({ tipo: 'criar_consultorio', maximo: 5, janelaSegundos: 3600 }),
   executar: async ({ entrada, tx }) => {
-    const r = await tx.query<{ id: string }>('select app.criar_consultorio($1, $2, $3) as id', [
+    const r = await tx.query<{ id: string }>('select app.criar_consultorio($1, $2, $3, $4) as id', [
       entrada.nome,
       entrada.slug,
       entrada.fuso,
+      entrada.nomeAdmin ?? null,
     ]);
     const id = r.rows[0]?.id;
     if (!id) throw new Error('criar_consultorio sem retorno');
@@ -30,4 +31,5 @@ export const criarConsultorio = acao({
     await sessao.definirConsultorioAtivo(resultado.consultorioId);
     return resultado;
   },
+  aposCommitFalhou: (resultado) => resultado,
 });

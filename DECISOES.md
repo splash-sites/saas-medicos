@@ -1,6 +1,6 @@
 # Decisões e desvios da fatia 1 (banco e servidor) para o Rafael revisar
 
-1. **Next.js 16 chama `middleware.ts` de "Proxy"** (o build mostra `Proxy (Middleware)`). Mantive `src/middleware.ts` como o escopo pede e ele funciona. Rafael decide se migra para `proxy.ts`.
+1. **Next.js 16 chama `middleware.ts` de "Proxy"**. RESOLVIDO no review: migrado para `src/proxy.ts` (função `proxy`), mesmos testes. O proxy continua sem autorizar nada.
 2. **TypeScript 5.9.3, não 7.x.** O npm oferece TS 7, mas o Next 16 e o Vitest foram validados com 5.x. `@types/node` na 24 (LTS-alvo). `postgres` na 3.4.11 (a 4.x existe; não avaliei).
 3. **Node:** `.nvmrc` = 24, `engines >=22.12`. A versão que a Vercel aceita **não foi verificada** (a confirmar no site oficial).
 4. **`auditoria.consultorio_id` pode ser nulo** (eventos sem consultório, como login falho). Toda leitura exige consultório não nulo, então esses eventos só aparecem para a Splash.
@@ -19,3 +19,33 @@
 17. **`@supabase/ssr` e o driver `postgres` foram testados só com dublês**, não com Supabase real (fumaça pendente).
 18. **Cobertura:** os arquivos `.tsx` (layout e página mínima) não entram no relatório porque o parser de cobertura não lê JSX; são triviais.
 19. Casos "papel errado" de ações sem papel (criar consultório, aceitar convite, trocar consultório) têm um equivalente honesto descrito no título do teste (limite, e-mail errado, membro desativado).
+
+---
+
+# Correções do code review (07-code-review.md) e pontos da Maya (05-design-fatia1.md, seção 6)
+
+Migration nova: `0005_correcoes_do_review.sql`. As provas R1 a R5 de `testes/revisao-rafael/` foram invertidas e movidas para os testes de verdade (a pasta foi apagada).
+
+## Review
+
+- **I-1 limite:** `app.consumir_limite` (chave livre) só o `service_role` executa. O usuário usa `app.consumir_limite_usuario(tipo, máximo, janela)`: exige aal2, aceita só 3 tipos fixos e monta a chave no banco com o id do token. Nova `app.limpar_limites_requisicao` (só serviço) para a rotina de cron.
+- **I-2 auditoria:** `registrar_auditoria` exige consultório não nulo, membro ativo e só `ver, baixar, criar, alterar, excluir, exportar`. Evento sem consultório ou de portal: `registrar_auditoria_sistema`, só `service_role`.
+- **I-3 convite:** aceitar convite de quem já é membro ativo é recusado (`AC404`); membro desativado volta com papéis e nome do convite. `convidarMembro` avisa "já faz parte da equipe" (função `email_ja_e_membro`, só admin).
+- **I-4 dono do banco:** dois testes novos no PGlite com dono não superusuário: com `bypassrls` funciona; sem `bypassrls` o `force` zera tudo (contraprova). **Ainda falta conferir no Supabase dev** (`rolbypassrls` do papel que aplica migrations, dono das tabelas, amostra da matriz).
+- **I-5 conexões:** `max: 4`. **Desvio:** NÃO usei `attachDatabasePool` do `@vercel/functions`, porque ele exige postgres.js 4 ("Unsupported postgres.js version", provado), e o Rafael pediu para não subir o `postgres` sem revisão. Fica o `idle_timeout: 20`. Rafael decide se vale migrar para o postgres 4.
+- **M-1:** falha do `aposCommit` não vira erro: `aposCommitFalhou` devolve a resposta de contingência (convite: `entregue:false`, sem token) e o log recebe só `apos_commit`. Ações sem contingência definida continuam devolvendo `ERRO_INTERNO`.
+- **M-2:** `DATABASE_SSL_CA` opcional (PEM do Supabase); se existir, `rejectUnauthorized: true`. O Davi obtém a CA na S6.
+- **M-3:** `engines` = `"24.x"`. Falta o Davi confirmar que a Vercel aceita o Node 24.
+- **M-4/M-5:** a matriz agora exige que toda célula negada seja "zero linhas" ou 42501, e tem 9 células de coluna sem permissão (admin não altera `slug`, `excluido_em`, `user_id`, `consultorio_id`, `token_hash` etc.).
+- **M-6:** teste de build real (`testes/build/`): `next build` com valores-sentinela e varredura de `.next/static`. **Limite:** a checagem de origem das Server Actions NÃO pôde ser testada de ponta a ponta, porque o Next só registra ação que uma página importa e não há tela (manifesto vazio, provado). Ficaram garantias estáticas (config sem `allowedOrigins`, fachada só com `unknown`, Next fixo) e um `it.todo` para a primeira tela do Caio. O teste de build leva uns 20 s.
+- **M-9** (extra, barato): admin só revoga convite pendente; não desfaz revogação nem mexe em aceito.
+- Item 11: `alter default privileges revoke execute on functions from public` (sem `in schema`) na 0005, como segunda camada.
+- **Não feitos:** M-7 (padrão `meus_consultorios()` a partir da fatia 2), M-8, M-10 (prefetch, conferir na fumaça).
+
+## Pontos da Maya
+
+1. **Nome do membro:** coluna própria `membros.nome` e `convites.nome` (2 a 120 caracteres), não `user_metadata`. Todos os membros leem os nomes da equipe pelo RLS de `membros`. `convidarMembro` agora exige `nome`; `criarConsultorio` aceita `nomeAdmin` opcional; o convite copia o nome para o membro. O nome nunca vai para a auditoria (o gatilho grava só o NOME do campo). Nome de quem convidou (e-mail): a tela monta com `membros.nome` do admin.
+2. **Refazer 2FA:** entrou na fatia 1 (era pequena). Ação `refazerDoisFatores {membroId}`, só admin: marca `membros.refazer_2fa_em` e o gatilho audita (`campos: ["refazer_2fa"]`). Admin não pede para si mesmo (vale o processo com a Splash, escopo 4.3) nem para membro desativado. O reset real do fator no Supabase Auth precisa de rotina em `src/server/admin/` com a chave de serviço, a fazer na fumaça; essa rotina deve limpar `refazer_2fa_em` ao concluir.
+3. **Reativar/reconvidar:** decisão: **reconvidar**, sem ação de "reativar". Convidar o e-mail de um membro desativado é permitido, e o aceite reativa a MESMA linha (o `unique (consultorio_id, user_id)` não quebra: é `on conflict do update`) com papéis e nome do convite. Testado pelas ações.
+4. **Link de recuperação de senha:** sugestão de 1 hora. É configuração do painel do Supabase (Auth), não do app; o Davi registra o valor na fumaça. O bloqueio por tentativas de login também é do Supabase [valores a confirmar no painel].
+5. (Maya 6) Admin mudar os próprios papéis: permitido, exceto sendo o último admin (regra do banco).

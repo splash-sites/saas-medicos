@@ -9,12 +9,12 @@ Só dados fictícios. Nenhum dado real de paciente (padrão P3).
 - Next.js (App Router) + TypeScript estrito, versões fixas.
 - `supabase/migrations/`: consultórios, membros (admin, médico, secretária, financeiro), convites (token só como hash, 48 h), profissionais, auditoria append-only, limites de requisição, funções de RLS e de auditoria. Schema `app`, não exposto na API.
 - `src/server/db`: `comoUsuario` (transação com claims + `set local role authenticated`).
-- `src/server/acoes`: wrapper `acao` (zod, usuário verificado, aal2, papel, consultório ativo, auditoria, erro genérico) e as 6 ações: criar consultório, convidar membro, aceitar convite, mudar papel, desativar membro, trocar consultório ativo. O catálogo (`index.ts`) é conferido por teste.
-- `src/middleware.ts`: cabeçalhos de segurança (CSP com nonce etc.). Não autoriza nada.
+- `src/server/acoes`: wrapper `acao` (zod, usuário verificado, aal2, papel, consultório ativo, auditoria, erro genérico) e as 7 ações: criar consultório, convidar membro, aceitar convite, mudar papel, desativar membro, refazer 2FA (só marca), trocar consultório ativo. O catálogo (`index.ts`) é conferido por teste.
+- `src/proxy.ts` (Next 16, antes middleware): cabeçalhos de segurança (CSP com nonce etc.). Não autoriza nada.
 
 ## Instalar e rodar os testes
 
-Requisitos: Node 22.12 ou mais novo (`.nvmrc` indica 24), sem Docker e sem rede para os testes.
+Requisitos: Node 24 (`.nvmrc`; `engines` "24.x"), sem Docker e sem rede para os testes.
 
 ```
 npm install
@@ -22,6 +22,7 @@ npm test                 # Vitest + PGlite
 npm run test:cobertura   # com cobertura (limites da seção 5.4 do escopo)
 npx tsc --noEmit
 npm run build            # confere que o Next compila
+# o teste de build (testes/build) roda `next build` sozinho e leva cerca de 20 s
 ```
 
 Os testes aplicam `supabase/testes/base-supabase.sql` (auth falso, SÓ para PGlite) e depois todas as migrations do zero.
@@ -36,6 +37,7 @@ Valores nunca vão para o Git. Quem digita é o Selso. O app valida com zod e n�
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | sim | Chave pública do navegador (sozinha não lê tabela) |
 | `DATABASE_URL` | sim | Pooler do Supabase (modo transação), usuário de banco da aplicação |
 | `APP_URL` | sim | URL do sistema da equipe |
+| `DATABASE_SSL_CA` | não | CA do pooler (PEM); se existir, o certificado é conferido |
 | `SUPABASE_SECRET_KEY` | não (fatias futuras) | Chave de serviço, só em `src/server/admin/` |
 | `SUPABASE_JWT_ISSUER`, `SUPABASE_JWKS_URL` | não | Verificação de token, se o modo de chave exigir |
 | `CPF_CHAVE_CIFRA_V1`, `CPF_CHAVE_CIFRA_ATUAL`, `CPF_CHAVE_HASH` | não (fatia 2) | Cifra e busca por CPF |
@@ -47,7 +49,7 @@ Valores nunca vão para o Git. Quem digita é o Selso. O app valida com zod e n�
 
 1. Cada requisição abre uma transação como o usuário (`comoUsuario`). O banco aplica o RLS.
 2. Toda política de equipe exige `aal2` (MFA). Sem ele, nada é lido.
-3. `acao` confere login, MFA, consultório ativo e papel antes de executar. Nada depende do middleware.
+3. `acao` confere login, MFA, consultório ativo e papel antes de executar. Nada depende do proxy.
 4. Mudanças em `membros` são auditadas por gatilho; as demais ações gravam auditoria pelo wrapper.
 
 ## O que falta

@@ -85,3 +85,14 @@ describe('criarConsultorio', () => {
     expect(f.rows[0]!.fuso).toBe('America/Sao_Paulo');
   });
 });
+
+describe('criarConsultorio: nome do administrador', () => {
+  it('o nome informado fica na linha do membro (coluna própria)', async () => {
+    const user = await criarUsuario(amb.c.pg, 'admin.com.nome@example.com');
+    amb.sessao.entrar(user);
+    const r = await criarConsultorio({ nome: 'Clínica Com Nome', slug: `com-nome-${Math.random().toString(36).slice(2, 7)}`, nomeAdmin: 'Dra. Exemplo' });
+    expect(r.ok).toBe(true);
+    expect(await contar(amb.c, `select 1 from app.membros where user_id = $1 and nome = 'Dra. Exemplo'`, [user])).toBe(1);
+    expect(await criarConsultorio({ nome: 'Clínica', slug: 'outro-slug-ok', nomeAdmin: 'x' })).toMatchObject({ ok: false, erro: { codigo: 'ENTRADA_INVALIDA' } });
+  });
+});

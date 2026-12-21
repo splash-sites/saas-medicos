@@ -2,10 +2,10 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { montarCabecalhos, tipoDaRota } from './server/seguranca/cabecalhos';
 
 /**
- * Só põe cabeçalhos de segurança (CSP com nonce por requisição). NÃO autoriza nada:
+ * Proxy do Next 16 (antes "middleware"). Só põe cabeçalhos de segurança (CSP com nonce por requisição). NÃO autoriza nada:
  * toda página, Server Action e rota confere login, MFA e papel por conta própria, e o RLS confere de novo.
  */
-export function middleware(request: NextRequest): NextResponse {
+export function proxy(request: NextRequest): NextResponse {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   const nonce = btoa(String.fromCharCode(...bytes));
   const cabecalhos = montarCabecalhos({

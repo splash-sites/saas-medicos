@@ -16,6 +16,14 @@ export const papeis = z
 
 export const email = z.string().trim().toLowerCase().max(254).pipe(z.email());
 
+/** Nome de pessoa (membro ou convidado): 2 a 120 caracteres, sem quebra de linha ou controle. */
+export const nomePessoa = z
+  .string()
+  .trim()
+  .min(2)
+  .max(120)
+  .regex(/^[^\p{Cc}]+$/u, 'nome inválido');
+
 export const nomeConsultorio = z.string().trim().min(2).max(120);
 
 /** Endereço do consultório: minúsculas, números e hífen, de 3 a 40 caracteres. */

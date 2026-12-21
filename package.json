@@ -4,7 +4,7 @@
   "private": true,
   "description": "Nome de código do SaaS para consultórios (nome do produto ainda não definido). Fatia 1: banco e servidor.",
   "engines": {
-    "node": ">=22.12.0"
+    "node": "24.x"
   },
   "scripts": {
     "dev": "next dev",

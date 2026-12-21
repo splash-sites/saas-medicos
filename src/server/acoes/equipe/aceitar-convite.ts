@@ -10,7 +10,7 @@ export const aceitarConvite = acao({
   nome: 'aceitarConvite',
   entrada: aceitarConviteEntrada,
   escopo: 'usuario',
-  limite: ({ userId }) => ({ chave: `aceitar_convite:${userId}`, maximo: 10, janelaSegundos: 900 }),
+  limite: () => ({ tipo: 'aceitar_convite', maximo: 10, janelaSegundos: 900 }),
   executar: async ({ entrada, tx }) => {
     const r = await tx.query<{ id: string }>('select app.aceitar_convite($1) as id', [hashToken(entrada.token)]);
     const id = r.rows[0]?.id;
@@ -28,4 +28,5 @@ export const aceitarConvite = acao({
     await sessao.definirConsultorioAtivo(resultado.consultorioId);
     return resultado;
   },
+  aposCommitFalhou: (resultado) => resultado,
 });

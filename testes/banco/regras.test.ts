@@ -226,36 +226,112 @@ describe('profissionais', () => {
   });
 });
 
-describe('app.consumir_limite', () => {
-  const consumir = (chave: string, max: number, janela: number) =>
-    comoPerfil(c.pg, como(c.usuarios.medicoA), async (tx) => (await tx.query<{ ok: boolean }>('select app.consumir_limite($1, $2, $3) as ok', [chave, max, janela])).rows[0]!.ok);
+describe('limites de requisição (I-1)', () => {
+  const dono = (chave: string, max: number, janela: number) =>
+    c.pg.query<{ ok: boolean }>('select app.consumir_limite($1, $2, $3) as ok', [chave, max, janela]).then((r) => r.rows[0]!.ok);
+  const usuario = (quem: string, tipo: string, max: number, janela: number, aal = 'aal2') =>
+    comoPerfil(c.pg, como(quem, aal), async (tx) => (await tx.query<{ ok: boolean }>('select app.consumir_limite_usuario($1, $2, $3) as ok', [tipo, max, janela])).rows[0]!.ok);
 
-  it('permite até o máximo e bloqueia a partir daí', async () => {
+  it('função interna (chave livre): permite até o máximo, bloqueia depois, e reinicia a janela vencida', async () => {
     const chave = `teste-${randomUUID()}`;
-    expect([await consumir(chave, 3, 60), await consumir(chave, 3, 60), await consumir(chave, 3, 60), await consumir(chave, 3, 60), await consumir(chave, 3, 60)]).toEqual([true, true, true, false, false]);
-  });
-
-  it('chaves diferentes têm contadores independentes', async () => {
-    const a = `teste-${randomUUID()}`;
-    const b = `teste-${randomUUID()}`;
-    expect(await consumir(a, 1, 60)).toBe(true);
-    expect(await consumir(a, 1, 60)).toBe(false);
-    expect(await consumir(b, 1, 60)).toBe(true);
-  });
-
-  it('a janela reinicia depois de vencer', async () => {
-    const chave = `teste-${randomUUID()}`;
-    expect(await consumir(chave, 1, 60)).toBe(true);
-    expect(await consumir(chave, 1, 60)).toBe(false);
+    expect([await dono(chave, 3, 60), await dono(chave, 3, 60), await dono(chave, 3, 60), await dono(chave, 3, 60)]).toEqual([true, true, true, false]);
     await c.pg.query(`update app.limites_requisicao set janela_inicio = now() - interval '2 minutes' where chave = $1`, [chave]);
-    expect(await consumir(chave, 1, 60)).toBe(true);
-    const r = await c.pg.query<{ contagem: number }>('select contagem from app.limites_requisicao where chave = $1', [chave]);
-    expect(r.rows[0]!.contagem).toBe(1);
+    expect(await dono(chave, 3, 60)).toBe(true);
+    expect((await c.pg.query<{ contagem: number }>('select contagem from app.limites_requisicao where chave = $1', [chave])).rows[0]!.contagem).toBe(1);
   });
 
-  it('recusa parâmetros inválidos e anon não executa', async () => {
-    await expect(consumir('x', 0, 60)).rejects.toMatchObject({ code: '22023' });
-    await expect(consumir('x', 1, 0)).rejects.toMatchObject({ code: '22023' });
+  it('função interna: chaves independentes e parâmetros inválidos recusados', async () => {
+    const a = `teste-${randomUUID()}`;
+    expect(await dono(a, 1, 60)).toBe(true);
+    expect(await dono(a, 1, 60)).toBe(false);
+    expect(await dono(`teste-${randomUUID()}`, 1, 60)).toBe(true);
+    await expect(dono('x', 0, 60)).rejects.toMatchObject({ code: '22023' });
+    await expect(dono('x', 1, 0)).rejects.toMatchObject({ code: '22023' });
+  });
+
+  it('o usuário NÃO executa a função de chave livre (nem com aal2): não dá para queimar o limite de outra pessoa', async () => {
+    await expect(
+      comoPerfil(c.pg, como(c.usuarios.sozinho), (tx) => tx.query(`select app.consumir_limite($1, 1, 3600)`, [`aceitar_convite:${c.usuarios.adminA}`])),
+    ).rejects.toMatchObject({ code: '42501' });
     await expect(comoAnonimo(c.pg, (tx) => tx.query(`select app.consumir_limite('x', 1, 1)`))).rejects.toMatchObject({ code: '42501' });
+  });
+
+  it('a função do usuário monta a chave com o PRÓPRIO id: cada pessoa tem o seu contador', async () => {
+    expect(await usuario(c.usuarios.medicoA, 'aceitar_convite', 1, 3600)).toBe(true);
+    expect(await usuario(c.usuarios.medicoA, 'aceitar_convite', 1, 3600)).toBe(false);
+    expect(await usuario(c.usuarios.secretariaA, 'aceitar_convite', 1, 3600)).toBe(true); // outro usuário, contador próprio
+    const chaves = await c.pg.query<{ chave: string }>(`select chave from app.limites_requisicao where chave like 'aceitar_convite:%'`);
+    expect(chaves.rows.map((x) => x.chave).sort()).toEqual([`aceitar_convite:${c.usuarios.medicoA}`, `aceitar_convite:${c.usuarios.secretariaA}`].sort());
+  });
+
+  it('a função do usuário exige aal2, login e um tipo da lista fixa', async () => {
+    await expect(usuario(c.usuarios.medicoA, 'aceitar_convite', 1, 60, 'aal1')).rejects.toMatchObject({ code: '42501' });
+    await expect(comoPerfil(c.pg, { sub: null, aal: 'aal2', papel: 'authenticated' }, (tx) => tx.query(`select app.consumir_limite_usuario('aceitar_convite', 1, 60)`))).rejects.toMatchObject({ code: '42501' });
+    await expect(usuario(c.usuarios.medicoA, 'chave-inventada', 1, 60)).rejects.toMatchObject({ code: '22023' });
+    await expect(comoAnonimo(c.pg, (tx) => tx.query(`select app.consumir_limite_usuario('aceitar_convite', 1, 60)`))).rejects.toMatchObject({ code: '42501' });
+  });
+
+  it('limpeza: só o serviço executa e só apaga janelas vencidas', async () => {
+    const velha = `velha-${randomUUID()}`;
+    const nova = `nova-${randomUUID()}`;
+    await dono(velha, 5, 60);
+    await dono(nova, 5, 60);
+    await c.pg.query(`update app.limites_requisicao set janela_inicio = now() - interval '3 days' where chave = $1`, [velha]);
+    await expect(comoPerfil(c.pg, como(c.usuarios.adminA), (tx) => tx.query('select app.limpar_limites_requisicao()'))).rejects.toMatchObject({ code: '42501' });
+    await expect(comoPerfil(c.pg, { sub: null, aal: 'aal2', papel: 'service_role' }, (tx) => tx.query('select app.limpar_limites_requisicao(30)'))).rejects.toMatchObject({ code: '22023' });
+    const r = await comoPerfil(c.pg, { sub: null, aal: 'aal2', papel: 'service_role' }, (tx) => tx.query<{ n: number }>('select app.limpar_limites_requisicao() as n'));
+    expect(r.rows[0]!.n).toBeGreaterThanOrEqual(1);
+    expect((await c.pg.query('select 1 from app.limites_requisicao where chave = $1', [velha])).rows).toHaveLength(0);
+    expect((await c.pg.query('select 1 from app.limites_requisicao where chave = $1', [nova])).rows).toHaveLength(1);
+  });
+});
+
+describe('convite: sem mexer em membro ativo e sem desfazer revogação (I-3, M-9)', () => {
+  it('aceitar convite NÃO troca os papéis de quem já é membro ativo (admin continua admin)', async () => {
+    const email = `ativo.${randomUUID().slice(0, 6)}@example.com`;
+    const u = await criarUsuario(c.pg, email);
+    const { cid, donos } = await consultorioNovo();
+    await criarMembroDireto(c.pg, cid, u, ['admin']);
+    const token = `token-${randomUUID()}`;
+    await criarConviteDireto(c.pg, cid, donos[0]!.user, email, ['secretaria'], token);
+    await expect(
+      comoPerfil(c.pg, como(u), (tx) => tx.query('select app.aceitar_convite($1)', [hashToken(token)])),
+    ).rejects.toMatchObject({ code: 'AC404' });
+    const p = await c.pg.query<{ papeis: string[] }>(`select papeis::text[] as papeis from app.membros where consultorio_id = $1 and user_id = $2`, [cid, u]);
+    expect(p.rows[0]!.papeis).toEqual(['admin']);
+  });
+
+  it('o admin revoga convite pendente, mas não desfaz a revogação nem mexe em convite aceito', async () => {
+    const admin = como(c.usuarios.adminA);
+    const aceito = await c.pg.query<{ id: string }>(
+      `insert into app.convites (consultorio_id, email, papeis, token_hash, criado_por, aceito_em) values ($1, 'ja.aceito@example.com', '{medico}', $2, $3, now()) returning id`,
+      [c.A, '7'.repeat(64), c.usuarios.adminA]);
+    const upd = (id: string, sql: string) => comoPerfil(c.pg, admin, (tx) => tx.query(`update app.convites set ${sql} where id = $1 returning id`, [id]));
+    expect((await upd(aceito.rows[0]!.id, 'revogado_em = now()')).rows).toHaveLength(0);
+    const pend = await c.pg.query<{ id: string }>(
+      `insert into app.convites (consultorio_id, email, papeis, token_hash, criado_por) values ($1, 'revogavel@example.com', '{medico}', $2, $3) returning id`,
+      [c.A, '8'.repeat(64), c.usuarios.adminA]);
+    expect((await upd(pend.rows[0]!.id, 'revogado_em = now()')).rows).toHaveLength(1);
+    expect((await upd(pend.rows[0]!.id, 'revogado_em = null')).rows).toHaveLength(0);
+  });
+});
+
+describe('nome do membro, refazer 2FA e e-mail já membro', () => {
+  it('nome e refazer_2fa_em são colunas do membro e o admin altera; o gatilho registra só o NOME do campo', async () => {
+    const { cid, donos } = await consultorioNovo();
+    const outro = await criarUsuario(c.pg, `nome.${randomUUID().slice(0, 6)}@example.com`);
+    const id = await criarMembroDireto(c.pg, cid, outro, ['medico']);
+    await comoPerfil(c.pg, como(donos[0]!.user), (tx) => tx.query(`update app.membros set nome = 'Fulana Fictícia', refazer_2fa_em = now() where id = $1`, [id]));
+    const aud = await c.pg.query<{ detalhes: { campos: string[] } }>(`select detalhes from app.auditoria where entidade_id = $1 and acao = 'alterar'`, [id]);
+    expect(aud.rows[0]!.detalhes.campos).toEqual(['nome', 'refazer_2fa']);
+    expect(JSON.stringify(aud.rows)).not.toContain('Fulana');
+    await expect(comoPerfil(c.pg, como(outro), (tx) => tx.query(`update app.membros set nome = 'x' where id = $1`, [id]))).resolves.toMatchObject({ rows: [] });
+  });
+
+  it('app.email_ja_e_membro: só o admin recebe resposta verdadeira, e só para membro ATIVO', async () => {
+    const f = (quem: string) => comoPerfil(c.pg, como(quem), async (tx) => (await tx.query<{ ja: boolean }>(`select app.email_ja_e_membro($1, 'medico.a@example.com') as ja`, [c.A])).rows[0]!.ja);
+    expect(await f(c.usuarios.adminA)).toBe(true);
+    expect(await f(c.usuarios.medicoA)).toBe(false);
+    expect(await f(c.usuarios.adminB)).toBe(false);
   });
 });

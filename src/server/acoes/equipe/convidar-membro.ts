@@ -3,6 +3,7 @@ import { literalPapeis } from '@/lib/validacao/comum';
 import { entregarConvite } from '../../convites/entrega';
 import { gerarToken, hashToken } from '../../cripto/tokens';
 import { acao } from '../acao';
+import { ErroAcao } from '../resultado';
 
 /**
  * Admin convida alguém por e-mail. O token (256 bits) só existe em memória: no banco vai o SHA-256.
@@ -14,8 +15,11 @@ export const convidarMembro = acao({
   entrada: convidarMembroEntrada,
   escopo: 'consultorio',
   papeis: ['admin'],
-  limite: ({ userId }) => ({ chave: `convidar_membro:${userId}`, maximo: 50, janelaSegundos: 3600 }),
+  limite: () => ({ tipo: 'convidar_membro', maximo: 50, janelaSegundos: 3600 }),
   executar: async ({ entrada, tx, consultorioId }) => {
+    // Já é membro ativo: avisar o admin (mudar papel é com `mudarPapel`).
+    const ja = await tx.query<{ ja: boolean }>('select app.email_ja_e_membro($1, $2) as ja', [consultorioId, entrada.email]);
+    if (ja.rows[0]?.ja) throw new ErroAcao('CONFLITO', 'Esta pessoa já faz parte da equipe. Para mudar o acesso, altere os papéis dela.');
     await tx.query(
       `update app.convites set revogado_em = now()
         where consultorio_id = $1 and email = $2 and aceito_em is null and revogado_em is null`,
@@ -23,10 +27,10 @@ export const convidarMembro = acao({
     );
     const token = gerarToken();
     const r = await tx.query<{ id: string; expira_em: Date | string }>(
-      `insert into app.convites (consultorio_id, email, papeis, token_hash)
-       values ($1, $2, $3::app.papel_membro[], $4)
+      `insert into app.convites (consultorio_id, email, nome, papeis, token_hash)
+       values ($1, $2, $3, $4::app.papel_membro[], $5)
        returning id, expira_em`,
-      [consultorioId, entrada.email, literalPapeis(entrada.papeis), hashToken(token)],
+      [consultorioId, entrada.email, entrada.nome, literalPapeis(entrada.papeis), hashToken(token)],
     );
     const linha = r.rows[0];
     if (!linha) throw new Error('convite sem retorno');
@@ -48,4 +52,6 @@ export const convidarMembro = acao({
     });
     return { conviteId: resultado.conviteId, expiraEm: resultado.expiraEm, entregue };
   },
+  // O convite existe; só a entrega falhou. O token nunca vai para a resposta.
+  aposCommitFalhou: (resultado) => ({ conviteId: resultado.conviteId, expiraEm: resultado.expiraEm, entregue: false }),
 });

@@ -8,7 +8,7 @@ const amb = prepararAmbienteAcoes();
 
 async function convidar(email: string, papeis: ('admin' | 'medico' | 'secretaria' | 'financeiro')[] = ['secretaria']) {
   amb.sessao.entrar(amb.c.usuarios.adminA, amb.c.A);
-  const r = await convidarMembro({ email, papeis });
+  const r = await convidarMembro({ nome: 'Pessoa Convidada', email, papeis });
   expect(r.ok).toBe(true);
   const token = amb.entregues.at(-1)!.token;
   amb.sessao.sair();
@@ -96,5 +96,44 @@ describe('aceitarConvite', () => {
     for (let i = 0; i < 10; i++) expect(await aceitarConvite({ token: gerarToken() })).toMatchObject({ erro: { codigo: 'NAO_ENCONTRADO' } });
     expect(await aceitarConvite({ token })).toMatchObject({ ok: false, erro: { codigo: 'LIMITE_EXCEDIDO' } });
     expect(await contar(amb.c, 'select 1 from app.membros where user_id = $1', [user])).toBe(0);
+  });
+});
+
+describe('aceitarConvite: reconvite e membro ativo', () => {
+  it('I-3: quem já é membro ATIVO não tem os papéis trocados por um convite (recusa igual a token inexistente)', async () => {
+    const email = 'ativo.com.convite@example.com';
+    const user = await criarUsuario(amb.c.pg, email);
+    const { criarMembroDireto } = await import('../../auxiliares/cenario');
+    const membro = await criarMembroDireto(amb.c.pg, amb.c.A, user, ['admin', 'medico']);
+    await criarConviteDireto(amb.c.pg, amb.c.A, amb.c.usuarios.adminA, email, ['secretaria'], 'a'.repeat(43));
+    amb.sessao.entrar(user, null);
+    expect(await aceitarConvite({ token: 'a'.repeat(43) })).toMatchObject({ ok: false, erro: { codigo: 'NAO_ENCONTRADO' } });
+    const p = await amb.c.pg.query<{ papeis: string[] }>(`select papeis::text[] as papeis from app.membros where id = $1`, [membro]);
+    expect(p.rows[0]!.papeis).toEqual(['admin', 'medico']);
+  });
+
+  it('reconvite: membro desativado é convidado de novo e volta com os papéis e o nome do convite (sem quebrar o unique)', async () => {
+    const email = 'volta.pelo.convite@example.com';
+    const user = await criarUsuario(amb.c.pg, email);
+    const { criarMembroDireto } = await import('../../auxiliares/cenario');
+    const membro = await criarMembroDireto(amb.c.pg, amb.c.A, user, ['financeiro'], false);
+    amb.sessao.entrar(amb.c.usuarios.adminA, amb.c.A);
+    const conv = await convidarMembro({ nome: 'Volta Nova', email, papeis: ['secretaria'] });
+    expect(conv.ok).toBe(true); // desativado não conta como membro ativo
+    const token = amb.entregues.at(-1)!.token;
+    amb.sessao.entrar(user, null);
+    expect((await aceitarConvite({ token })).ok).toBe(true);
+    const m = await amb.c.pg.query<{ papeis: string[]; ativo: boolean; nome: string; id: string }>(
+      `select id, papeis::text[] as papeis, ativo, nome from app.membros where consultorio_id = $1 and user_id = $2`, [amb.c.A, user]);
+    expect(m.rows).toEqual([{ id: membro, papeis: ['secretaria'], ativo: true, nome: 'Volta Nova' }]); // mesma linha, reativada
+  });
+
+  it('o nome do convite vira o nome do membro', async () => {
+    const email = 'nome.do.convite@example.com';
+    const token = await convidar(email);
+    const user = await criarUsuario(amb.c.pg, email);
+    amb.sessao.entrar(user, null);
+    expect((await aceitarConvite({ token })).ok).toBe(true);
+    expect(await contar(amb.c, `select 1 from app.membros where user_id = $1 and nome = 'Pessoa Convidada'`, [user])).toBe(1);
   });
 });

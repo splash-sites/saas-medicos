@@ -20,4 +20,5 @@ export const trocarConsultorioAtivo = acao({
     await sessao.definirConsultorioAtivo(resultado.consultorioId);
     return resultado;
   },
+  aposCommitFalhou: (resultado) => resultado,
 });

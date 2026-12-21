@@ -26,8 +26,11 @@ export interface RegistroAuditoria {
   detalhes?: Record<string, unknown>;
 }
 
+/** Tipos de limite aceitos pelo banco (app.consumir_limite_usuario). A chave é montada no banco com o id do token. */
+export type TipoLimite = 'criar_consultorio' | 'convidar_membro' | 'aceitar_convite';
+
 export interface Limite {
-  chave: string;
+  tipo: TipoLimite;
   maximo: number;
   janelaSegundos: number;
 }
@@ -51,6 +54,8 @@ export interface Definicao<S extends z.ZodType, R, P = R> {
     dados: { entrada: z.output<S>; userId: string; consultorioId: string | null; sessao: FonteSessao },
     resultado: R,
   ) => Promise<P>;
+  /** Se o `aposCommit` falhar (a gravação já aconteceu): resposta pública de contingência. Sem ela, vira ERRO_INTERNO. */
+  aposCommitFalhou?: (resultado: R) => P;
 }
 
 export type AcaoDefinida<S extends z.ZodType, R, P = R> = ((entrada: unknown) => Promise<Resultado<P>>) & {
@@ -71,7 +76,7 @@ function codigoDeBanco(erro: unknown): string | undefined {
 
 /** Converte qualquer erro em resposta segura. Detalhes internos só vão para o log, e sem dado pessoal. */
 function traduzir(nome: string, erro: unknown): Resultado<never> {
-  if (erro instanceof ErroAcao) return falha(erro.codigo);
+  if (erro instanceof ErroAcao) return { ok: false, erro: { codigo: erro.codigo, mensagem: erro.message } };
   const codigo = codigoDeBanco(erro);
   switch (codigo) {
     case 'AC404':
@@ -128,9 +133,9 @@ export function acao<S extends z.ZodType, R, P = R>(definicao: Definicao<S, R, P
 
       // 4. Limite de requisições, em transação própria para o contador sobreviver a uma falha da ação.
       if (definicao.limite) {
-        const { chave, maximo, janelaSegundos } = definicao.limite({ entrada, userId: usuario.userId });
+        const { tipo, maximo, janelaSegundos } = definicao.limite({ entrada, userId: usuario.userId });
         const dentro = await comoUsuario(banco, identidade, async (tx) => {
-          const r = await tx.query<{ ok: boolean }>('select app.consumir_limite($1, $2, $3) as ok', [chave, maximo, janelaSegundos]);
+          const r = await tx.query<{ ok: boolean }>('select app.consumir_limite_usuario($1, $2, $3) as ok', [tipo, maximo, janelaSegundos]);
           return r.rows[0]?.ok === true;
         });
         if (!dentro) return falha('LIMITE_EXCEDIDO');
@@ -169,9 +174,19 @@ export function acao<S extends z.ZodType, R, P = R>(definicao: Definicao<S, R, P
       });
 
       // 6. Efeitos fora do banco, só depois do commit.
-      const publico = definicao.aposCommit
-        ? await definicao.aposCommit({ entrada, userId: usuario.userId, consultorioId, sessao }, resultado)
-        : (resultado as unknown as P);
+      let publico: P;
+      if (!definicao.aposCommit) {
+        publico = resultado as unknown as P;
+      } else {
+        try {
+          publico = await definicao.aposCommit({ entrada, userId: usuario.userId, consultorioId, sessao }, resultado);
+        } catch {
+          // O banco já gravou: não dizer ao cliente que falhou tudo (M-1 do review).
+          registrarFalha(definicao.nome, 'apos_commit');
+          if (!definicao.aposCommitFalhou) return falha('ERRO_INTERNO');
+          publico = definicao.aposCommitFalhou(resultado);
+        }
+      }
       return { ok: true, dados: publico };
     } catch (erro) {
       return traduzir(definicao.nome, erro);

@@ -9,6 +9,7 @@ import {
   criarConsultorio as criarConsultorioImpl,
   desativarMembro as desativarMembroImpl,
   mudarPapel as mudarPapelImpl,
+  refazerDoisFatores as refazerDoisFatoresImpl,
   trocarConsultorioAtivo as trocarConsultorioAtivoImpl,
 } from '@/server/acoes';
 
@@ -29,4 +30,7 @@ export async function desativarMembro(entrada: unknown) {
 }
 export async function trocarConsultorioAtivo(entrada: unknown) {
   return trocarConsultorioAtivoImpl(entrada);
+}
+export async function refazerDoisFatores(entrada: unknown) {
+  return refazerDoisFatoresImpl(entrada);
 }

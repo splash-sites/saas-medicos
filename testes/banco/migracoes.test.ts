@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { criarCenario, type Cenario } from '../auxiliares/cenario';
+import { tentar } from '../auxiliares/pglite';
 
 let c: Cenario;
 beforeAll(async () => {
@@ -83,5 +84,44 @@ describe('migrations aplicadas do zero no PGlite', () => {
   it('o hash do token do convite não é legível por authenticated (permissão por coluna)', async () => {
     const r = await c.pg.query<{ ok: boolean }>(`select has_column_privilege('authenticated', 'app.convites', 'token_hash', 'select') as ok`);
     expect(r.rows[0]!.ok).toBe(false);
+  });
+
+  it('I-4: com dono NÃO superusuário mas com BYPASSRLS (como o Supabase deve ser), as funções de RLS funcionam', async () => {
+    const outro = await criarCenario();
+    try {
+      // Todo o schema passa a pertencer a um papel sem superusuário e com bypassrls (como o "postgres" do Supabase).
+      await outro.pg.exec(`create role dono_bypass nologin nosuperuser bypassrls;
+        grant usage on schema app, auth to dono_bypass;
+        grant execute on function auth.uid(), auth.jwt() to dono_bypass;
+        do $$ declare o record; begin
+          for o in select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'app' and c.relkind = 'r' loop
+            execute format('alter table app.%I owner to dono_bypass', o.relname);
+          end loop;
+          for o in select p.oid::regprocedure as f from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'app' loop
+            execute format('alter function %s owner to dono_bypass', o.f);
+          end loop;
+        end $$;`);
+      const r = await tentar(outro.pg, { sub: outro.usuarios.adminA, aal: 'aal2', papel: 'authenticated' }, 'select id from app.consultorios');
+      expect(r.linhas).toBe(1);
+      const sem = await tentar(outro.pg, { sub: outro.usuarios.adminA, aal: 'aal2', papel: 'authenticated' }, 'select id from app.consultorios where id = $1', [outro.B]);
+      expect(sem.linhas).toBe(0);
+    } finally {
+      await outro.pg.close();
+    }
+  });
+
+  it('I-4 (contraprova): com dono SEM bypassrls o FORCE zera tudo; por isso o roteiro da fumaça confere rolbypassrls', async () => {
+    const outro = await criarCenario();
+    try {
+      await outro.pg.exec(`create role dono_sem nologin nosuperuser nobypassrls;
+        grant usage on schema app, auth to dono_sem;
+        alter table app.consultorios owner to dono_sem;
+        alter table app.membros owner to dono_sem;
+        alter function app.eh_membro(uuid) owner to dono_sem;`);
+      const r = await tentar(outro.pg, { sub: outro.usuarios.adminA, aal: 'aal2', papel: 'authenticated' }, 'select id from app.consultorios');
+      expect(r.linhas).toBe(0);
+    } finally {
+      await outro.pg.close();
+    }
   });
 });
