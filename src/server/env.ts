@@ -1,0 +1,42 @@
+import { z } from 'zod';
+
+/**
+ * Variáveis de ambiente validadas com zod. Só os nomes aparecem aqui; os valores vêm do ambiente
+ * (Vercel e painel do Supabase). Nenhum valor é lido ou impresso fora desta função.
+ * Variáveis das fatias seguintes (CPF, portal, IP, cron) entram como opcionais até a sua fatia.
+ */
+const esquema = z.object({
+  NEXT_PUBLIC_SUPABASE_URL: z.url(),
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().min(1),
+  DATABASE_URL: z.string().min(1),
+  APP_URL: z.url(),
+  SUPABASE_SECRET_KEY: z.string().min(1).optional(),
+  SUPABASE_JWT_ISSUER: z.string().min(1).optional(),
+  SUPABASE_JWKS_URL: z.string().min(1).optional(),
+  CPF_CHAVE_CIFRA_V1: z.string().min(1).optional(),
+  CPF_CHAVE_CIFRA_ATUAL: z.string().min(1).optional(),
+  CPF_CHAVE_HASH: z.string().min(1).optional(),
+  PORTAL_CHAVE_HASH: z.string().min(1).optional(),
+  IP_CHAVE_HASH: z.string().min(1).optional(),
+  PORTAL_URL: z.url().optional(),
+  CRON_SECRET: z.string().min(1).optional(),
+});
+
+export type Ambiente = z.infer<typeof esquema>;
+
+export class ErroAmbiente extends Error {
+  constructor(public readonly variaveis: string[]) {
+    // Só os NOMES das variáveis com problema; nunca os valores.
+    super(`Variáveis de ambiente ausentes ou inválidas: ${variaveis.join(', ')}`);
+    this.name = 'ErroAmbiente';
+  }
+}
+
+export function lerAmbiente(fonte: Record<string, string | undefined> = process.env): Ambiente {
+  const resultado = esquema.safeParse(fonte);
+  if (!resultado.success) {
+    const nomes = [...new Set(resultado.error.issues.map((problema) => String(problema.path[0])))];
+    throw new ErroAmbiente(nomes);
+  }
+  return resultado.data;
+}
