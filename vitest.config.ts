@@ -13,13 +13,15 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
-    include: ['testes/**/*.test.ts'],
+    include: ['testes/**/*.test.{ts,tsx}'],
+    setupFiles: ['./testes/auxiliares/setup.ts'],
     testTimeout: 60_000,
     hookTimeout: 120_000,
     coverage: {
       provider: 'v8',
       include: ['src/**/*.{ts,tsx}'],
-      exclude: ['src/**/*.d.ts'],
+      // A demonstração (só desenvolvimento, arquivos *.dev.tsx) e seus dublês não fazem parte do produto.
+      exclude: ['src/**/*.d.ts', 'src/app/demo/**', 'src/componentes/demo/**'],
       reporter: ['text', 'text-summary', 'json-summary'],
       // Seção 5.4 do escopo técnico.
       thresholds: {

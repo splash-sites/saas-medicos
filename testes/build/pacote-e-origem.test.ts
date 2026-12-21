@@ -1,7 +1,7 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 /**
  * M-6 do review (escopo 4.5 e 4.8). Faz um build de produção de verdade com valores-sentinela nas
@@ -73,6 +73,82 @@ describe('Server Actions: checagem de origem (4.8)', () => {
     const pacote = JSON.parse(readFileSync(join(RAIZ, 'package.json'), 'utf8')) as { dependencies: Record<string, string> };
     expect(pacote.dependencies['next']).toMatch(/^\d+\.\d+\.\d+$/);
   });
+});
 
-  it.todo('E2E: POST com Origin de outro site para uma Server Action real é recusado (precisa da 1ª tela que importe as ações)');
+describe('Server Actions: E2E contra o servidor de produção (4.8)', () => {
+  const BASE = `http://localhost:${PORTA}`;
+  let servidor: ChildProcess | undefined;
+  let ids: string[] = [];
+
+  beforeAll(async () => {
+    servidor = spawn(process.execPath, [NEXT, 'start', '-p', String(PORTA)], { cwd: RAIZ, env: AMBIENTE, stdio: 'ignore' });
+    for (let i = 0; i < 60; i += 1) {
+      try {
+        await fetch(`${BASE}/entrar`);
+        break;
+      } catch {
+        await new Promise((r) => setTimeout(r, 500));
+      }
+    }
+    const manifesto = JSON.parse(readFileSync(join(RAIZ, '.next', 'server', 'server-reference-manifest.json'), 'utf8')) as { node: Record<string, unknown> };
+    ids = Object.keys(manifesto.node);
+  }, 120_000);
+
+  afterAll(() => {
+    if (!servidor?.pid) return;
+    if (process.platform === 'win32') execFileSync('taskkill', ['/PID', String(servidor.pid), '/T', '/F'], { stdio: 'ignore' });
+    else servidor.kill();
+  });
+
+  const chamar = (id: string, origem: string | null) =>
+    fetch(`${BASE}/entrar`, {
+      method: 'POST',
+      headers: { 'Next-Action': id, 'Content-Type': 'text/plain;charset=UTF-8', Accept: 'text/x-component', ...(origem ? { Origin: origem, Host: new URL(BASE).host } : {}) },
+      body: JSON.stringify([{ lixo: true }]),
+    });
+
+  it('o build registra as ações da fachada', () => {
+    expect(ids.length).toBeGreaterThanOrEqual(8);
+  });
+
+  it('POST da mesma origem chega a uma ação (entrada inválida recusada por ela, sem tocar no banco)', async () => {
+    const corpos: string[] = [];
+    for (const id of ids) corpos.push(await (await chamar(id, BASE)).text());
+    expect(corpos.some((c) => c.includes('ENTRADA_INVALIDA'))).toBe(true);
+  });
+
+  it('POST com Origin de outro site é recusado para TODAS as ações', async () => {
+    for (const id of ids) {
+      const r = await chamar(id, 'https://site-malicioso.example');
+      const corpo = await r.text();
+      expect(r.status, id).not.toBe(200);
+      expect(corpo, id).not.toContain('ENTRADA_INVALIDA');
+    }
+  });
+
+  it('as páginas saem com CSP de produção (sem unsafe-inline) e sem atributo style no HTML', async () => {
+    for (const caminho of ['/entrar', '/recuperar-senha', '/convite/' + 'A'.repeat(43)]) {
+      const r = await fetch(`${BASE}${caminho}`);
+      expect(r.status, caminho).toBe(200);
+      const csp = r.headers.get('content-security-policy') ?? '';
+      expect(csp).toMatch(/style-src 'self' 'nonce-[^']+'/);
+      expect(csp).not.toMatch(/style-src[^;]*unsafe-inline/);
+      expect(csp).not.toMatch(/script-src[^;]*unsafe-(inline|eval)/);
+      expect(await r.text(), caminho).not.toMatch(/\sstyle="/);
+    }
+  });
+
+  it('a demonstração não existe no build de produção (404)', async () => {
+    for (const caminho of ['/demo', '/demo/entrar', '/demo/equipe']) {
+      expect((await fetch(`${BASE}${caminho}`)).status, caminho).toBe(404);
+    }
+  });
+
+  it('páginas da equipe sem login mandam para a entrada', async () => {
+    for (const caminho of ['/', '/equipe', '/escolher-consultorio', '/2fa']) {
+      const r = await fetch(`${BASE}${caminho}`, { redirect: 'manual' });
+      expect([302, 303, 307, 308], caminho).toContain(r.status);
+      expect(r.headers.get('location'), caminho).toContain('/entrar');
+    }
+  });
 });

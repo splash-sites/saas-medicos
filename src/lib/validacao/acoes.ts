@@ -21,3 +21,5 @@ export const desativarMembroEntrada = z.object({ membroId: uuid }).strict();
 export const trocarConsultorioEntrada = z.object({ consultorioId: uuid }).strict();
 
 export const refazerDoisFatoresEntrada = z.object({ membroId: uuid }).strict();
+
+export const revogarConviteEntrada = z.object({ conviteId: uuid }).strict();

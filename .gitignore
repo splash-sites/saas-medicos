@@ -8,3 +8,5 @@ next-env.d.ts
 # segredos: nenhum arquivo .env entra no Git, só o exemplo
 .env*
 !.env.example
+# gerado pelo next dev (instruções para agentes); não faz parte do projeto
+AGENTS.md

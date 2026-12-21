@@ -37,7 +37,7 @@ Migration nova: `0005_correcoes_do_review.sql`. As provas R1 a R5 de `testes/rev
 - **M-2:** `DATABASE_SSL_CA` opcional (PEM do Supabase); se existir, `rejectUnauthorized: true`. O Davi obtém a CA na S6.
 - **M-3:** `engines` = `"24.x"`. Falta o Davi confirmar que a Vercel aceita o Node 24.
 - **M-4/M-5:** a matriz agora exige que toda célula negada seja "zero linhas" ou 42501, e tem 9 células de coluna sem permissão (admin não altera `slug`, `excluido_em`, `user_id`, `consultorio_id`, `token_hash` etc.).
-- **M-6:** teste de build real (`testes/build/`): `next build` com valores-sentinela e varredura de `.next/static`. **Limite:** a checagem de origem das Server Actions NÃO pôde ser testada de ponta a ponta, porque o Next só registra ação que uma página importa e não há tela (manifesto vazio, provado). Ficaram garantias estáticas (config sem `allowedOrigins`, fachada só com `unknown`, Next fixo) e um `it.todo` para a primeira tela do Caio. O teste de build leva uns 20 s.
+- **M-6:** teste de build real (`testes/build/`): `next build` com valores-sentinela e varredura de `.next/static`. **Limite:** a checagem de origem das Server Actions NÃO pôde ser testada de ponta a ponta, porque o Next só registra ação que uma página importa e não há tela (manifesto vazio, provado). Ficaram garantias estáticas (config sem `allowedOrigins`, fachada só com `unknown`, Next fixo) e um `it.todo` para a primeira tela do Caio. **Fechado com as telas:** o teste agora sobe `next start` e prova por POST que a mesma origem chega à ação e que um `Origin` de outro site é recusado em todas as ações. O teste de build leva uns 20 s.
 - **M-9** (extra, barato): admin só revoga convite pendente; não desfaz revogação nem mexe em aceito.
 - Item 11: `alter default privileges revoke execute on functions from public` (sem `in schema`) na 0005, como segunda camada.
 - **Não feitos:** M-7 (padrão `meus_consultorios()` a partir da fatia 2), M-8, M-10 (prefetch, conferir na fumaça).
@@ -49,3 +49,44 @@ Migration nova: `0005_correcoes_do_review.sql`. As provas R1 a R5 de `testes/rev
 3. **Reativar/reconvidar:** decisão: **reconvidar**, sem ação de "reativar". Convidar o e-mail de um membro desativado é permitido, e o aceite reativa a MESMA linha (o `unique (consultorio_id, user_id)` não quebra: é `on conflict do update`) com papéis e nome do convite. Testado pelas ações.
 4. **Link de recuperação de senha:** sugestão de 1 hora. É configuração do painel do Supabase (Auth), não do app; o Davi registra o valor na fumaça. O bloqueio por tentativas de login também é do Supabase [valores a confirmar no painel].
 5. (Maya 6) Admin mudar os próprios papéis: permitido, exceto sendo o último admin (regra do banco).
+
+## Telas da fatia 1 (Caio)
+
+Telas de `(auth)` e `(equipe)` feitas a partir do desenho da Maya (`design/fatia1`) e dos textos da Vera. Servidor intocado, salvo o que está em "Acréscimos".
+
+### Acréscimos no servidor (só adição, sem migration)
+
+- Ação `revogarConvite {conviteId}` (só admin; convite pendente do próprio consultório; outro consultório ou já usado/revogado dá "não encontrado"; auditada). A tela da equipe tem o botão "Cancelar convite" e o schema não tinha como fazer isso. Testada (6 casos).
+- `src/server/leituras/`: SELECT sob RLS, sem token nem hash de convite no retorno. Convite só aparece para admin (RLS) e só o pendente e não vencido.
+
+### Lacunas do servidor (a Iara resolve; as telas já aceitam o dado quando vier)
+
+1. **Consulta pública do convite** (consultório, papéis e e-mail antes do login). Não existe, então a tela do convite abre em modo genérico (e-mail editável, título genérico). Precisa de uma RPC `security definer` por token, com limite de requisição e sem revelar se o token existe.
+2. **E-mail na lista da equipe:** `membros` não tem e-mail (fica no Auth). A lista mostra só o nome; o convite pendente mostra o e-mail. Precisa de coluna ou RPC.
+3. **Nome digitado no convite** vai só para o `user_metadata` do `signUp`; `membros.nome` vem do convite.
+4. **Cadastro de quem aceita o convite:** `signUp` pelo cliente (com confirmação de e-mail) ou convite pelo admin API do Supabase? A tela tem um estado informativo "confirme seu e-mail" para o primeiro caso. Decidir na fumaça.
+5. **Reset real do 2FA** continua só marcando `refazer_2fa_em`. A tela diz "Pedido registrado" e orienta o processo de suporte aprovado.
+6. **Supabase real não foi exercitado:** `signInWithPassword`, `mfa.enroll/challengeAndVerify`, renovação de cookie e `exchangeCodeForSession` só foram testados com cliente falso.
+
+### Desvios do desenho
+
+- Último administrador: o aviso aparece sempre, mas o botão só fica desativado quando a escolha tiraria ou desativaria o último admin (no protótipo ficava desativado sempre).
+- Lista de consultórios: itens são botões (executam a troca), não links.
+- O convite ganhou o campo "nome" (decisão da Maya, ponto 1).
+- Links são `<a>` simples, não `next/link` (sem prefetch de páginas autenticadas, ver M-10).
+- A lógica de cliente fica nos componentes; as páginas só chamam guarda, leitura e componente.
+
+### Textos novos que a Vera ainda não revisou
+
+- Aviso de confirmação de e-mail no cadastro do convite.
+- "O convite foi criado, mas o e-mail não foi enviado." (`entregue: false`, enquanto o SMTP não existe).
+- Texto da janela "Refazer o código de segurança".
+- Frase "Senha alterada." (aviso na entrada após redefinir) e `mfaConfigurar.tentar`.
+
+### Segurança das telas
+
+- Sem `style` inline (teste varre `src`); CSP de produção conferida por HTTP no teste de build.
+- Cada página chama o seu guarda (`exigirLogin`/`exigirEquipe`/`carregarConta`); o `proxy` e o layout não são a defesa.
+- Erro do servidor ou do Supabase nunca vira texto na tela (teste varre os componentes).
+- `/demo` só existe fora de produção (`pageExtensions` + `notFound()`), provado por 404 no build.
+- Marcadores `[CONTATO]` e `[PENDENTE: advogado e Selso]` ficam visíveis de propósito; nenhum `[CONFIRMAR COM CLIENTE]` existe nas telas.

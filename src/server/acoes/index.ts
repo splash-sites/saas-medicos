@@ -5,6 +5,7 @@ import { convidarMembro } from './equipe/convidar-membro';
 import { desativarMembro } from './equipe/desativar-membro';
 import { mudarPapel } from './equipe/mudar-papel';
 import { refazerDoisFatores } from './equipe/refazer-dois-fatores';
+import { revogarConvite } from './equipe/revogar-convite';
 
 /**
  * Catálogo de TODAS as Server Actions (escopo 5.3). Um teste lê esta lista e falha se alguma ação
@@ -19,6 +20,7 @@ export const catalogo = [
   { modulo: 'equipe', arquivo: 'mudar-papel', acao: mudarPapel },
   { modulo: 'equipe', arquivo: 'desativar-membro', acao: desativarMembro },
   { modulo: 'equipe', arquivo: 'refazer-dois-fatores', acao: refazerDoisFatores },
+  { modulo: 'equipe', arquivo: 'revogar-convite', acao: revogarConvite },
 ] as const;
 
-export { aceitarConvite, convidarMembro, criarConsultorio, desativarMembro, mudarPapel, refazerDoisFatores, trocarConsultorioAtivo };
+export { aceitarConvite, convidarMembro, criarConsultorio, desativarMembro, mudarPapel, refazerDoisFatores, revogarConvite, trocarConsultorioAtivo };

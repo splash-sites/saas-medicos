@@ -7,7 +7,7 @@ afterEach(() => vi.unstubAllEnvs());
 
 describe('fachada "use server"', () => {
   it('repassa a entrada ao wrapper, que a valida (entrada inválida nunca chega ao banco)', async () => {
-    for (const nome of ['criarConsultorio', 'convidarMembro', 'aceitarConvite', 'mudarPapel', 'desativarMembro', 'refazerDoisFatores', 'trocarConsultorioAtivo'] as const) {
+    for (const nome of ['criarConsultorio', 'convidarMembro', 'aceitarConvite', 'mudarPapel', 'desativarMembro', 'refazerDoisFatores', 'revogarConvite', 'trocarConsultorioAtivo'] as const) {
       expect(await fachada[nome]({ lixo: true }), nome).toMatchObject({ ok: false, erro: { codigo: 'ENTRADA_INVALIDA' } });
     }
   });
