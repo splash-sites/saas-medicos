@@ -13,7 +13,6 @@ export interface DadosConvite {
   consultorio: string;
   papeis: Papel[];
   email: string;
-  nome?: string;
 }
 
 type Etapa = 'senha' | 'mfa' | 'invalido';
@@ -23,7 +22,6 @@ export function FluxoConvite({ token, convite = null, tokenValido = true }: { to
   const { auth, acoes } = useServicos();
   const router = useRouter();
   const [etapa, setEtapa] = useState<Etapa>(tokenValido ? 'senha' : 'invalido');
-  const [nome, setNome] = useState(convite?.nome ?? '');
   const [email, setEmail] = useState(convite?.email ?? '');
   const [senha, setSenha] = useState('');
   const [senha2, setSenha2] = useState('');
@@ -36,11 +34,11 @@ export function FluxoConvite({ token, convite = null, tokenValido = true }: { to
   async function continuar(evento: FormEvent) {
     evento.preventDefault();
     if (carregando) return;
-    if (nome.trim().length < 2 || !EMAIL_SIMPLES.test(email.trim())) return setAviso('dados');
+    if (!EMAIL_SIMPLES.test(email.trim())) return setAviso('dados');
     if (!tamanhoOk || !iguaisOk) return setAviso('senha');
     setAviso('nenhum');
     setCarregando(true);
-    const r = await auth.criarConta({ nome: nome.trim(), email: email.trim().toLowerCase(), senha });
+    const r = await auth.criarConta({ email: email.trim().toLowerCase(), senha });
     setCarregando(false);
     if (r.tipo === 'ok') setEtapa('mfa');
     else setAviso(r.tipo === 'confirmar-email' ? 'confirmar-email' : 'falha');
@@ -116,10 +114,6 @@ export function FluxoConvite({ token, convite = null, tokenValido = true }: { to
         {aviso === 'falha' ? <Alerta tipo="erro" titulo={t.falha.titulo}>{t.falha.texto}</Alerta> : null}
         {aviso === 'confirmar-email' ? <Alerta tipo="info" titulo={t.confirmarEmail.titulo}>{t.confirmarEmail.texto}</Alerta> : null}
         <form onSubmit={continuar} noValidate>
-          <div className="campo">
-            <Rotulo id="nome">{t.nome}</Rotulo>
-            <input className="entrada" id="nome" name="nome" autoComplete="name" required value={nome} onChange={(e) => setNome(e.target.value)} />
-          </div>
           <div className="campo">
             <Rotulo id="email">{t.email}</Rotulo>
             <input

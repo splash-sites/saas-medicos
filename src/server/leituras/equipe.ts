@@ -1,3 +1,4 @@
+import 'server-only';
 import type { ConsultorioResumo, DadosEquipe } from '@/lib/tipos-equipe';
 import type { Papel } from '@/lib/validacao/comum';
 import { comoUsuario } from '../db/como-usuario';

@@ -90,3 +90,10 @@ Telas de `(auth)` e `(equipe)` feitas a partir do desenho da Maya (`design/fatia
 - Erro do servidor ou do Supabase nunca vira texto na tela (teste varre os componentes).
 - `/demo` só existe fora de produção (`pageExtensions` + `notFound()`), provado por 404 no build.
 - Marcadores `[CONTATO]` e `[PENDENTE: advogado e Selso]` ficam visíveis de propósito; nenhum `[CONFIRMAR COM CLIENTE]` existe nas telas.
+
+### Rodada de ajustes (revisão do Rafael e da Vera)
+
+- Textos da Vera aplicados como propostos: confirmação de e-mail no convite, convite criado sem e-mail (sem aviso de sucesso), "Pedido registrado. A Splash vai refazer o código depois de confirmar o pedido com você." (a ação só marca e audita), `PAINEL.prontoTexto` e `CONSULTORIO.nenhumLead`. Efeito colateral: o aviso "Revise os dados" do convite perdeu "Digite seu nome e" porque o campo nome saiu (Vera confere de novo).
+- Lacuna 3: o cadastro do convite não pede nome e o `signUp` não grava `user_metadata`. O nome vem de `membros.nome`, digitado pelo admin.
+- R3-3 (`every` no teste de origem), R3-4 (`server-only` em `leituras/equipe.ts`), R3-5 (`/2fa/configurar` redireciona quem tem aal2).
+- Ainda abertos, para a fumaça com a Iara: lacunas 1, 2 e 4, R3-1 e R3-2.

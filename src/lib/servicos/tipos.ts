@@ -35,7 +35,7 @@ export interface ServicoAuth {
   /** Troca o código do link do e-mail por uma sessão de recuperação. */
   validarLinkRecuperacao(codigo: string | null): Promise<'valido' | 'invalido'>;
   definirNovaSenha(senha: string): Promise<ResultadoNovaSenha>;
-  criarConta(dados: { nome: string; email: string; senha: string }): Promise<ResultadoCriarConta>;
+  criarConta(dados: { email: string; senha: string }): Promise<ResultadoCriarConta>;
 }
 
 export interface Servicos {

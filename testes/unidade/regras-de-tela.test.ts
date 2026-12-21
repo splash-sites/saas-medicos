@@ -96,6 +96,16 @@ describe('textos aprovados pela Vera (não mudar sem passar por ela)', () => {
     expect(DESCRICAO_PAPEL.medico).toContain('o cadastro dos pacientes do consultório');
   });
 
+  it('ajustes da rodada 2 da Vera, exatamente como propostos', () => {
+    expect(AUTH.convite.confirmarEmail.texto).toBe('Enviamos uma mensagem de confirmação para o e-mail do convite. Abra essa mensagem e clique no link. Depois, abra de novo o link do convite para continuar. Não chegou? Olhe a caixa de spam e espere alguns minutos.');
+    expect(EQUIPE.convite.naoEntregue.texto).toBe('O convite aparece na lista como pendente, mas a pessoa não recebeu a mensagem. Cancele esse convite e envie outro em alguns minutos. Se continuar, escreva para a Splash em [CONTATO].');
+    expect(EQUIPE.refazer.feito).toBe('Pedido registrado. A Splash vai refazer o código depois de confirmar o pedido com você.');
+    expect(PAINEL.prontoTexto).not.toMatch(/segurança/);
+    expect(PAINEL.prontoTexto).toContain('Por enquanto, você já pode entrar e organizar a equipe.');
+    expect(CONSULTORIO.nenhumLead).toBe('Peça a um administrador do consultório para convidar você de novo.');
+    expect(JSON.stringify(AUTH.convite)).not.toContain('Seu nome completo');
+  });
+
   it('rótulos de papéis em lista', () => {
     expect(rotuloPapeis(['admin'])).toBe('Administrador');
     expect(rotuloPapeis(['admin', 'medico'])).toBe('Administrador e Médico');

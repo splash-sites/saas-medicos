@@ -111,10 +111,12 @@ describe('Server Actions: E2E contra o servidor de produção (4.8)', () => {
     expect(ids.length).toBeGreaterThanOrEqual(8);
   });
 
-  it('POST da mesma origem chega a uma ação (entrada inválida recusada por ela, sem tocar no banco)', async () => {
-    const corpos: string[] = [];
-    for (const id of ids) corpos.push(await (await chamar(id, BASE)).text());
-    expect(corpos.some((c) => c.includes('ENTRADA_INVALIDA'))).toBe(true);
+  it('POST da mesma origem chega a CADA ação (entrada inválida recusada por ela, sem tocar no banco)', async () => {
+    for (const id of ids) {
+      const r = await chamar(id, BASE);
+      expect(r.status, id).toBe(200);
+      expect(await r.text(), id).toContain('ENTRADA_INVALIDA');
+    }
   });
 
   it('POST com Origin de outro site é recusado para TODAS as ações', async () => {

@@ -153,13 +153,13 @@ describe('serviço de autenticação (Supabase, com cliente falso)', () => {
 
   it('criarConta: com sessão segue; sem sessão pede confirmação de e-mail; erro e exceção viram "erro"', async () => {
     const a = cliente();
-    expect(await a.servico.criarConta({ nome: 'Ana', email: 'a@exemplo.test', senha: 'senha longa 123' })).toEqual({ tipo: 'ok' });
-    expect(a.auth.signUp).toHaveBeenCalledWith({ email: 'a@exemplo.test', password: 'senha longa 123', options: { data: { nome: 'Ana' } } });
+    expect(await a.servico.criarConta({ email: 'a@exemplo.test', senha: 'senha longa 123' })).toEqual({ tipo: 'ok' });
+    expect(a.auth.signUp).toHaveBeenCalledWith({ email: 'a@exemplo.test', password: 'senha longa 123' });
     a.auth.signUp.mockResolvedValue({ data: { session: null }, error: null });
-    expect(await a.servico.criarConta({ nome: 'Ana', email: 'a@exemplo.test', senha: 'senha longa 123' })).toEqual({ tipo: 'confirmar-email' });
+    expect(await a.servico.criarConta({ email: 'a@exemplo.test', senha: 'senha longa 123' })).toEqual({ tipo: 'confirmar-email' });
     a.auth.signUp.mockResolvedValue({ data: {}, error: { message: 'x' } as Resp });
-    expect(await a.servico.criarConta({ nome: 'Ana', email: 'a@exemplo.test', senha: 'senha longa 123' })).toEqual({ tipo: 'erro' });
+    expect(await a.servico.criarConta({ email: 'a@exemplo.test', senha: 'senha longa 123' })).toEqual({ tipo: 'erro' });
     a.auth.signUp.mockRejectedValue(new Error('rede'));
-    expect(await a.servico.criarConta({ nome: 'Ana', email: 'a@exemplo.test', senha: 'senha longa 123' })).toEqual({ tipo: 'erro' });
+    expect(await a.servico.criarConta({ email: 'a@exemplo.test', senha: 'senha longa 123' })).toEqual({ tipo: 'erro' });
   });
 });

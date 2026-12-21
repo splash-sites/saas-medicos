@@ -82,6 +82,9 @@ describe('páginas de entrada', () => {
   it('2fa/configurar: exige login', async () => {
     expect(await destino(() => PaginaConfigurarMfa())).toBe('/entrar');
     sessao.entrar(c.usuarios.adminA, null, 'aal1');
+    sessao.entrar(c.usuarios.adminA, null, 'aal2');
+    expect(await destino(() => PaginaConfigurarMfa())).toBe('/');
+    sessao.entrar(c.usuarios.adminA, null, 'aal1');
     desenhar(await PaginaConfigurarMfa());
     expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Ative o código de segurança');
     await screen.findByAltText(/QR code/);

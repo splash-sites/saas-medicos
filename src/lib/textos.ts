@@ -131,7 +131,6 @@ export const AUTH = {
     leadComPapel: 'Seu papel será',
     leadComPapelFim: 'Crie sua senha para começar.',
     leadGenerico: 'Use o e-mail para o qual o convite foi enviado e crie sua senha para começar.',
-    nome: 'Seu nome completo',
     email: 'E-mail do convite',
     emailAjuda: 'Este é o e-mail da sua conta. Ele não pode ser trocado aqui.',
     emailAjudaLivre: 'Digite o mesmo e-mail que recebeu o convite.',
@@ -139,7 +138,7 @@ export const AUTH = {
     senhaAjuda: 'Uma frase longa é mais segura e mais fácil de lembrar. Exemplo: "cafe com leite as sete".',
     repita: 'Repita a senha',
     erroSenha: { titulo: 'Revise a senha.', texto: 'Use pelo menos 12 caracteres e digite a mesma senha nos dois campos.' },
-    erroDados: { titulo: 'Revise os dados.', texto: 'Digite seu nome e um e-mail válido, como nome@clinica.com.br.' },
+    erroDados: { titulo: 'Revise os dados.', texto: 'Digite um e-mail válido, como nome@clinica.com.br.' },
     ciencia: 'Ao criar sua conta, você confirma que leu o',
     cienciaE: 'e os',
     continuar: 'Continuar',
@@ -148,7 +147,8 @@ export const AUTH = {
     // NOVO (não revisado pela Vera): conta criada, mas o Supabase exige confirmar o e-mail antes de seguir.
     confirmarEmail: {
       titulo: 'Confirme seu e-mail.',
-      texto: 'Enviamos uma mensagem para o e-mail do convite. Depois de confirmar, abra o link do convite de novo para continuar.',
+      texto:
+        'Enviamos uma mensagem de confirmação para o e-mail do convite. Abra essa mensagem e clique no link. Depois, abra de novo o link do convite para continuar. Não chegou? Olhe a caixa de spam e espere alguns minutos.',
     },
     falha: { titulo: 'Não foi possível continuar.', texto: 'Tente de novo em instantes.' },
   },
@@ -197,7 +197,7 @@ export const CONSULTORIO = {
   papel: 'Seu papel:',
   nota: 'Se você tem só um consultório, esta tela não aparece: o painel abre direto.',
   nenhumTitulo: 'Sua conta ainda não está em nenhum consultório',
-  nenhumLead: 'Peça a um administrador do consultório para convidar você ou para reativar o seu acesso.',
+  nenhumLead: 'Peça a um administrador do consultório para convidar você de novo.',
   carregando: 'Carregando seus consultórios',
   abrindo: 'Abrindo o seu consultório',
   erro: { titulo: 'Não foi possível carregar seus consultórios.', texto: 'Tente de novo em instantes.' },
@@ -228,7 +228,7 @@ export const PAINEL = {
   irEquipe: 'Ir para Equipe',
   prontoTitulo: 'Seu painel está pronto',
   prontoTexto:
-    'Agenda, pacientes, financeiro, documentos e auditoria aparecem no menu à medida que forem liberados. Por enquanto, você já pode entrar com segurança e organizar a equipe.',
+    'Agenda, pacientes, financeiro, documentos e auditoria aparecem no menu à medida que forem liberados. Por enquanto, você já pode entrar e organizar a equipe.',
   carregando: 'Carregando o painel',
   falhaTrocar: 'Não foi possível trocar de consultório. Tente de novo.',
 } as const;
@@ -279,7 +279,7 @@ export const EQUIPE = {
     // NOVO (não revisado pela Vera): o convite foi criado, mas o envio do e-mail ainda não está ligado (SMTP, S7).
     naoEntregue: {
       titulo: 'O convite foi criado, mas o e-mail não foi enviado.',
-      texto: 'Tente de novo em instantes. Se continuar, avise a Splash.',
+      texto: `O convite aparece na lista como pendente, mas a pessoa não recebeu a mensagem. Cancele esse convite e envie outro em alguns minutos. Se continuar, escreva para a Splash em ${CONTATO}.`,
     },
     limite: { titulo: 'Muitas tentativas.', texto: 'Aguarde um pouco e tente de novo.' },
     cancelar: 'Cancelar',
@@ -328,7 +328,7 @@ export const EQUIPE = {
       'Use quando a pessoa perdeu o celular. Confirme quem está pedindo pessoalmente ou por um canal que você já conhecia, nunca por uma mensagem recebida. O pedido fica registrado. Nunca peça a senha nem o código da pessoa.',
     botao: 'Registrar pedido',
     registrando: 'Registrando...',
-    feito: 'Pedido registrado.',
+    feito: 'Pedido registrado. A Splash vai refazer o código depois de confirmar o pedido com você.',
   },
   geral: {
     naoEncontrado: 'Esta pessoa não está mais na equipe. A lista foi atualizada.',

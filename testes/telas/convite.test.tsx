@@ -6,7 +6,7 @@ import { roteador } from '../auxiliares/navegacao-falsa';
 import { criarServicosFalsos, desenhar, recusa } from '../auxiliares/telas';
 
 const TOKEN = 'A'.repeat(43);
-const CONVITE = { consultorio: 'Consultório Exemplo Saúde', papeis: ['secretaria' as const], email: 'marina.oliveira@exemplo.test', nome: 'Marina Oliveira' };
+const CONVITE = { consultorio: 'Consultório Exemplo Saúde', papeis: ['secretaria' as const], email: 'marina.oliveira@exemplo.test' };
 
 async function preencherSenha(user: ReturnType<typeof desenhar>['user'], senha = 'cafe com leite as sete', repeticao = senha) {
   await user.type(screen.getByLabelText('Crie uma senha'), senha);
@@ -26,7 +26,7 @@ describe('aceitar convite', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Você foi convidado(a) para o Consultório Exemplo Saúde');
     expect(screen.getByText('Secretária', { selector: 'strong' })).toBeInTheDocument();
     expect(screen.getByLabelText('E-mail do convite')).toHaveAttribute('readonly');
-    expect(screen.getByLabelText('Seu nome completo')).toHaveValue('Marina Oliveira');
+    expect(screen.queryByLabelText(/nome/i)).toBeNull();
     const ciencia = screen.getByText(/Ao criar sua conta, você confirma que leu o/);
     expect(ciencia).toHaveTextContent('Aviso de privacidade e os Termos de uso');
     const botao = screen.getByRole('button', { name: 'Continuar' });
@@ -56,7 +56,7 @@ describe('aceitar convite', () => {
     expect(screen.getByText('As duas senhas são iguais').closest('li')).not.toHaveClass('ok');
   });
 
-  it('nome ou e-mail inválidos (convite sem dados): pede para revisar', async () => {
+  it('e-mail inválido (convite sem dados): pede para revisar', async () => {
     const s = criarServicosFalsos();
     const { user } = desenhar(<FluxoConvite token={TOKEN} />, s);
     await preencherSenha(user);
@@ -81,7 +81,7 @@ describe('aceitar convite', () => {
     const { user } = desenhar(<FluxoConvite token={TOKEN} convite={CONVITE} />, s);
     await preencherSenha(user);
     await user.click(screen.getByRole('button', { name: 'Continuar' }));
-    expect(s.auth.criarConta).toHaveBeenCalledWith({ nome: 'Marina Oliveira', email: 'marina.oliveira@exemplo.test', senha: 'cafe com leite as sete' });
+    expect(s.auth.criarConta).toHaveBeenCalledWith({ email: 'marina.oliveira@exemplo.test', senha: 'cafe com leite as sete' });
     expect(await screen.findByRole('heading', { level: 1, name: 'Ative o código de segurança' })).toBeInTheDocument();
     expect(screen.getByRole('list', { name: 'Passos do convite' })).toHaveTextContent('2. Código de segurança');
     await screen.findByAltText(/QR code/);

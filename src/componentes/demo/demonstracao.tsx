@@ -38,7 +38,7 @@ function renderizar(tela: TelaDemo, estado: string) {
       ) : (
         <FluxoConvite
           token={TOKEN_DEMO}
-          convite={estado === 'sem-dados' ? null : { consultorio: CONSULTORIO_EXEMPLO.nome, papeis: ['secretaria'], email: 'marina.oliveira@exemplo.test', nome: 'Marina Oliveira' }}
+          convite={estado === 'sem-dados' ? null : { consultorio: CONSULTORIO_EXEMPLO.nome, papeis: ['secretaria'], email: 'marina.oliveira@exemplo.test' }}
         />
       );
     case 'recuperar-senha':

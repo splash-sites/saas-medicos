@@ -151,6 +151,7 @@ describe('equipe: convidar', () => {
     await preencher(user);
     await user.click(screen.getByRole('button', { name: 'Enviar convite' }));
     expect(await screen.findByText('O convite foi criado, mas o e-mail não foi enviado.')).toBeInTheDocument();
+    expect(screen.getByText(/Cancele esse convite e envie outro em alguns minutos\. Se continuar, escreva para a Splash em \[CONTATO\]\./)).toBeInTheDocument();
     expect(screen.queryByText(/Convite enviado para/)).toBeNull();
   });
 
@@ -288,7 +289,7 @@ describe('equipe: refazer o código de segurança e cancelar convite', () => {
     expect(janela).toHaveTextContent('Nunca peça a senha nem o código da pessoa.');
     await user.click(within(janela).getByRole('button', { name: 'Registrar pedido' }));
     await waitFor(() => expect(s.acoes.refazerDoisFatores).toHaveBeenCalledWith({ membroId: ID(3) }));
-    expect(await screen.findByText('Pedido registrado.')).toBeInTheDocument();
+    expect(await screen.findByText('Pedido registrado. A Splash vai refazer o código depois de confirmar o pedido com você.')).toBeInTheDocument();
   });
 
   it('refazer: recusa do servidor mostra falha e permite tentar de novo', async () => {

@@ -133,9 +133,9 @@ export function criarServicoAuth(criarCliente: CriarCliente = clientePadrao, ori
       }
     },
 
-    async criarConta({ nome, email, senha }) {
+    async criarConta({ email, senha }) {
       try {
-        const { data, error } = await sb().auth.signUp({ email, password: senha, options: { data: { nome } } });
+        const { data, error } = await sb().auth.signUp({ email, password: senha });
         if (error) return { tipo: 'erro' };
         // Sem sessão: o projeto exige confirmar o e-mail antes de entrar.
         return data.session ? { tipo: 'ok' } : { tipo: 'confirmar-email' };
