@@ -15,7 +15,9 @@ export default defineConfig({
     environment: 'node',
     include: ['testes/**/*.test.{ts,tsx}'],
     setupFiles: ['./testes/auxiliares/setup.ts'],
-    testTimeout: 60_000,
+    // F-9: na primeira execução (cache frio, com o build do teste de pacote ocupando a CPU) 3 testes de tela passaram de 60 s.
+    // Não reproduzido em execução fria isolada (45 s no total); o limite maior só evita falso alarme.
+    testTimeout: 120_000,
     hookTimeout: 120_000,
     coverage: {
       provider: 'v8',

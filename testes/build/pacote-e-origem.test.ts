@@ -23,6 +23,12 @@ const SENTINELAS = {
 const AMBIENTE = {
   ...process.env,
   ...SENTINELAS,
+  // Hermético: um .env.local do desenvolvedor (com valores vazios) não pode derrubar a subida do servidor de teste.
+  DATABASE_SSL_CA: 'ca-ficticia',
+  SUPABASE_JWT_ISSUER: 'https://projeto-ficticio.supabase.co/auth/v1',
+  SUPABASE_JWKS_URL: 'https://projeto-ficticio.supabase.co/auth/v1/.well-known/jwks.json',
+  CPF_CHAVE_CIFRA_ATUAL: 'v1',
+  PORTAL_URL: 'http://localhost:4619',
   NEXT_PUBLIC_SUPABASE_URL: 'https://projeto-ficticio.supabase.co',
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'chave-publica-de-teste',
   APP_URL: `http://localhost:${PORTA}`,

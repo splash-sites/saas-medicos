@@ -78,12 +78,12 @@ describe('equipe: convidar', () => {
     return r;
   }
 
-  it('janela com nome, e-mail e os 4 papéis com a descrição da Vera; Secretária marcada de início', async () => {
+  it('janela com nome, e-mail e os 4 papéis com a descrição da Vera; nenhum papel marcado de partida (menor privilégio) e foco no nome', async () => {
     await abrir();
     const janela = screen.getByRole('dialog', { name: 'Convidar pessoa' });
     expect(within(janela).getByLabelText('Nome da pessoa')).toBeInTheDocument();
-    expect(within(janela).getByRole('checkbox', { name: 'Secretária' })).toBeChecked();
-    expect(within(janela).getByRole('checkbox', { name: 'Administrador' })).not.toBeChecked();
+    for (const caixa of within(janela).getAllByRole('checkbox')) expect(caixa).not.toBeChecked();
+    expect(within(janela).getByLabelText('Nome da pessoa')).toHaveFocus();
     expect(within(janela).getByRole('checkbox', { name: 'Administrador' })).toHaveAccessibleDescription(/Não vê os documentos dos pacientes/);
     expect(within(janela).getByRole('checkbox', { name: 'Financeiro' })).toHaveAccessibleDescription('Cuida de todo o financeiro. Dos pacientes, vê apenas o nome. A agenda é só para consulta: não pode alterar.');
     expect(within(janela).getByText(/O convite vale por 48 horas\./)).toBeInTheDocument();
@@ -93,7 +93,6 @@ describe('equipe: convidar', () => {
     const s = criarServicosFalsos();
     const { user } = await abrir(s);
     const janela = screen.getByRole('dialog');
-    await user.click(within(janela).getByRole('checkbox', { name: 'Secretária' }));
     await user.type(within(janela).getByLabelText('E-mail da pessoa'), 'sem-arroba');
     await user.click(screen.getByRole('button', { name: 'Enviar convite' }));
     expect(within(janela).getByText('Digite o nome da pessoa, com pelo menos 2 letras.')).toBeInTheDocument();
@@ -101,12 +100,30 @@ describe('equipe: convidar', () => {
     expect(within(janela).getByText('Escolha pelo menos um papel.')).toBeInTheDocument();
     expect(within(janela).getByLabelText('E-mail da pessoa')).toHaveAttribute('aria-invalid', 'true');
     expect(s.acoes.convidarMembro).not.toHaveBeenCalled();
+    // F-2: erros anunciados e foco no primeiro campo com erro.
+    for (const alerta of within(janela).getAllByRole('alert')) expect(alerta).toHaveClass('erro-campo');
+    expect(within(janela).getAllByRole('alert')).toHaveLength(3);
+    expect(within(janela).getByLabelText('Nome da pessoa')).toHaveFocus();
+    expect(within(janela).getByLabelText('Nome da pessoa')).toHaveAccessibleDescription('Digite o nome da pessoa, com pelo menos 2 letras.');
+  });
+
+  it('só o papel falta: o foco vai para a primeira opção de papel e o erro descreve o grupo', async () => {
+    const s = criarServicosFalsos();
+    const { user } = await abrir(s);
+    const janela = screen.getByRole('dialog');
+    await user.type(within(janela).getByLabelText('Nome da pessoa'), 'Pessoa Teste');
+    await user.type(within(janela).getByLabelText('E-mail da pessoa'), 'pessoa@exemplo.test');
+    await user.click(screen.getByRole('button', { name: 'Enviar convite' }));
+    expect(within(janela).getByRole('checkbox', { name: 'Administrador' })).toHaveFocus();
+    expect(within(janela).getByRole('group', { name: /Papéis/ })).toHaveAccessibleDescription(/Escolha pelo menos um papel/);
+    expect(s.acoes.convidarMembro).not.toHaveBeenCalled();
   });
 
   async function preencher(user: ReturnType<typeof desenhar>['user']) {
     const janela = screen.getByRole('dialog');
     await user.type(within(janela).getByLabelText('Nome da pessoa'), 'Pessoa Teste');
     await user.type(within(janela).getByLabelText('E-mail da pessoa'), 'Pessoa.Teste@Exemplo.test');
+    await user.click(within(janela).getByRole('checkbox', { name: 'Secretária' }));
     return janela;
   }
 

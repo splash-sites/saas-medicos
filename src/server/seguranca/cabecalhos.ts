@@ -1,10 +1,12 @@
 /** Cabeçalhos de segurança da seção 4.1 do escopo. Funções puras: o middleware só as aplica. */
-export type TipoRota = 'equipe' | 'api' | 'portal' | 'publico';
+export type TipoRota = 'equipe' | 'token' | 'api' | 'portal' | 'publico';
 
 export function tipoDaRota(caminho: string): TipoRota {
   if (caminho === '/p' || caminho.startsWith('/p/') || caminho.startsWith('/api/portal')) return 'portal';
   if (caminho.startsWith('/api/publico')) return 'publico';
   if (caminho.startsWith('/api/')) return 'api';
+  // Páginas com segredo na URL (convite) ou no retorno do e-mail (nova senha): nada de Referer para outro site.
+  if (caminho === '/convite' || caminho.startsWith('/convite/') || caminho === '/nova-senha') return 'token';
   return 'equipe';
 }
 
@@ -51,7 +53,7 @@ export function montarCabecalhos(opcoes: OpcoesCabecalhos): Record<string, strin
     'Content-Security-Policy': montarCsp(opcoes),
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'DENY',
-    'Referrer-Policy': tipo === 'portal' ? 'no-referrer' : 'strict-origin-when-cross-origin',
+    'Referrer-Policy': tipo === 'portal' || tipo === 'token' ? 'no-referrer' : 'strict-origin-when-cross-origin',
     'Permissions-Policy':
       'camera=(), microphone=(), geolocation=(), payment=(), usb=(), bluetooth=(), accelerometer=(), gyroscope=(), magnetometer=(), interest-cohort=()',
     'Cross-Origin-Opener-Policy': 'same-origin',

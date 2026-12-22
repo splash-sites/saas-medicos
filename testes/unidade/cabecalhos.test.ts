@@ -14,6 +14,9 @@ describe('tipo da rota', () => {
     ['/api/portal/entrar', 'portal'],
     ['/api/publico/v1/consultorios/x/horarios', 'publico'],
     ['/api/rotinas/limpeza', 'api'],
+    ['/convite/abc123', 'token'],
+    ['/nova-senha', 'token'],
+    ['/convites-antigos', 'equipe'], // começa com /convite mas não é a página do convite
   ] as const)('%s -> %s', (caminho, tipo) => {
     expect(tipoDaRota(caminho)).toBe(tipo);
   });
@@ -73,6 +76,9 @@ describe('cabeçalhos por tipo de rota', () => {
 
   it('portal: Referrer-Policy no-referrer; demais: strict-origin-when-cross-origin', () => {
     expect(montarCabecalhos({ ...base, tipo: 'portal', producao: true })['Referrer-Policy']).toBe('no-referrer');
+    // F-7: páginas com token (convite e nova senha) também saem sem Referer, por cabeçalho (não só pela meta).
+    expect(montarCabecalhos({ ...base, tipo: 'token', producao: true })['Referrer-Policy']).toBe('no-referrer');
+    expect(montarCabecalhos({ ...base, tipo: 'token', producao: true })['Cache-Control']).toBe('private, no-store');
     for (const tipo of ['equipe', 'api', 'publico'] as const) {
       expect(montarCabecalhos({ ...base, tipo, producao: true })['Referrer-Policy']).toBe('strict-origin-when-cross-origin');
     }

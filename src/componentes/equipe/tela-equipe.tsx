@@ -53,13 +53,14 @@ function MensagemFalha({ falha }: { falha: Falha }) {
   return null;
 }
 
-function OpcoesPapeis({ selecionados, aoAlternar, prefixo }: { selecionados: Papel[]; aoAlternar: (p: Papel) => void; prefixo: string }) {
+function OpcoesPapeis({ selecionados, aoAlternar, prefixo, idPrimeiro }: { selecionados: Papel[]; aoAlternar: (p: Papel) => void; prefixo: string; idPrimeiro?: string }) {
   return (
     <>
       {PAPEIS.map((p) => (
         <label className="opcao" key={p}>
           <input
             type="checkbox"
+            id={idPrimeiro && p === PAPEIS[0] ? idPrimeiro : undefined}
             name="papel"
             value={p}
             checked={selecionados.includes(p)}
@@ -106,7 +107,7 @@ function DialogoConvidar({ aberta, retornos }: PropsDialogo) {
   const id = useId();
   const [nome, setNome] = useState('');
   const [email, setEmail] = useState('');
-  const [papeis, setPapeis] = useState<Papel[]>(['secretaria']);
+  const [papeis, setPapeis] = useState<Papel[]>([]);
   const [erros, setErros] = useState<{ nome?: boolean; email?: boolean; papel?: boolean }>({});
   const [falha, setFalha] = useState<Falha>('nenhuma');
   const [ocupado, setOcupado] = useState(false);
@@ -118,7 +119,12 @@ function DialogoConvidar({ aberta, retornos }: PropsDialogo) {
     const novos = { nome: nome.trim().length < 2, email: !EMAIL_SIMPLES.test(email.trim()), papel: papeis.length === 0 };
     setErros(novos);
     setFalha('nenhuma');
-    if (novos.nome || novos.email || novos.papel) return;
+    if (novos.nome || novos.email || novos.papel) {
+      // Quem usa leitor de tela precisa cair no primeiro campo com erro (o erro tem role="alert" e aria-describedby).
+      const alvo = novos.nome ? `${id}-nome` : novos.email ? `${id}-email` : `${id}-p-${PAPEIS[0]}`;
+      document.getElementById(alvo)?.focus();
+      return;
+    }
     setOcupado(true);
     const limpo = email.trim().toLowerCase();
     const r = await acoes.convidarMembro({ nome: nome.trim(), email: limpo, papeis });
@@ -146,9 +152,9 @@ function DialogoConvidar({ aberta, retornos }: PropsDialogo) {
           <label className="rotulo" htmlFor={`${id}-nome`}>
             {t.nome}
           </label>
-          <input className="entrada" id={`${id}-nome`} autoComplete="off" value={nome} onChange={(e) => setNome(e.target.value)} aria-invalid={erros.nome || undefined} aria-describedby={erros.nome ? `${id}-nome-e` : undefined} />
+          <input className="entrada" id={`${id}-nome`} data-foco-inicial autoComplete="off" value={nome} onChange={(e) => setNome(e.target.value)} aria-invalid={erros.nome || undefined} aria-describedby={erros.nome ? `${id}-nome-e` : undefined} />
           {erros.nome ? (
-            <p className="erro-campo" id={`${id}-nome-e`}>
+            <p className="erro-campo" role="alert" id={`${id}-nome-e`}>
               {t.nomeErro}
             </p>
           ) : null}
@@ -172,15 +178,19 @@ function DialogoConvidar({ aberta, retornos }: PropsDialogo) {
             aria-describedby={erros.email ? `${id}-email-e` : undefined}
           />
           {erros.email ? (
-            <p className="erro-campo" id={`${id}-email-e`}>
+            <p className="erro-campo" role="alert" id={`${id}-email-e`}>
               {t.emailErro}
             </p>
           ) : null}
         </div>
-        <fieldset>
+        <fieldset aria-describedby={erros.papel ? `${id}-papel-e` : undefined}>
           <legend>{t.papeis}</legend>
-          <OpcoesPapeis selecionados={papeis} aoAlternar={(p) => setPapeis((l) => alternar(l, p))} prefixo={`${id}-p`} />
-          {erros.papel ? <p className="erro-campo">{t.papelErro}</p> : null}
+          <OpcoesPapeis selecionados={papeis} aoAlternar={(p) => setPapeis((l) => alternar(l, p))} prefixo={`${id}-p`} idPrimeiro={`${id}-p-${PAPEIS[0]}`} />
+          {erros.papel ? (
+            <p className="erro-campo" role="alert" id={`${id}-papel-e`}>
+              {t.papelErro}
+            </p>
+          ) : null}
         </fieldset>
       </form>
     </Janela>

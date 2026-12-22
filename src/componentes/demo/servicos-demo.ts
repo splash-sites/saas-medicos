@@ -39,7 +39,7 @@ const esperar = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const ok = <T,>(dados: T): Resultado<T> => ({ ok: true, dados });
 
 /** Auth de mentira: `erro@exemplo.test` falha, `limite@exemplo.test` bloqueia; código 000000 erra e 111111 bloqueia. */
-export function criarAuthDemo(atraso = 500): ServicoAuth {
+export function criarAuthDemo(atraso = 500, situacao: 'configurar' | 'codigo' = 'configurar'): ServicoAuth {
   return {
     async entrar(email) {
       await esperar(atraso);
@@ -48,7 +48,7 @@ export function criarAuthDemo(atraso = 500): ServicoAuth {
       return { tipo: 'ok', proximo: 'codigo' };
     },
     async situacaoMfa() {
-      return 'configurar';
+      return situacao;
     },
     async prepararMfa() {
       await esperar(atraso);
@@ -101,6 +101,6 @@ export function criarAcoesDemo(atraso = 400): AcoesEquipe {
   } as AcoesEquipe;
 }
 
-export function criarServicosDemo(atraso?: number): Servicos {
-  return { auth: criarAuthDemo(atraso), acoes: criarAcoesDemo(atraso) };
+export function criarServicosDemo(atraso?: number, situacao?: 'configurar' | 'codigo'): Servicos {
+  return { auth: criarAuthDemo(atraso, situacao), acoes: criarAcoesDemo(atraso) };
 }

@@ -65,7 +65,7 @@ export function FormularioEntrar({ sessaoEncerrada = false }: { sessaoEncerrada?
             {AUTH.campos.entrar}
           </BotaoEnvio>
           <p className="centro mt-5 sem-margem">
-            <a href="/recuperar-senha">{AUTH.entrar.esqueci}</a>
+            <a className="link-solto" href="/recuperar-senha">{AUTH.entrar.esqueci}</a>
           </p>
         </form>
       </section>

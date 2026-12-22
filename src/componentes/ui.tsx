@@ -236,6 +236,8 @@ export function Janela({ aberta, aoFechar, titulo, children, rodape }: { aberta:
     if (aberta && !el.open) {
       if (typeof el.showModal === 'function') el.showModal();
       else el.setAttribute('open', '');
+      // Ao abrir, o foco vai para o primeiro campo (e não para o bloco rolável do conteúdo).
+      el.querySelector<HTMLElement>('[data-foco-inicial]')?.focus();
     }
     if (!aberta && el.open) {
       if (typeof el.close === 'function') el.close();

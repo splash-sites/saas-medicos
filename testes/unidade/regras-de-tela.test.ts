@@ -64,6 +64,24 @@ describe('regras de segurança da tela', () => {
   });
 });
 
+describe('alvos de toque e leitura de tela (F-5, F-6)', () => {
+  const css = readFileSync(join(SRC, 'app', 'estilos.css'), 'utf8');
+  it('botão Mostrar da senha, logo e links soltos têm pelo menos 44 px (--alvo)', () => {
+    expect(css).toMatch(/--alvo:\s*2\.75rem/);
+    expect(css).toMatch(/\.entrada-com-botao button \{[^}]*top: 0; bottom: 0;[^}]*min-height: var\(--alvo\)/);
+    expect(css).toMatch(/\.auth-marca \{[^}]*min-height: var\(--alvo\)/);
+    expect(css).toMatch(/\.link-solto \{[^}]*min-height: var\(--alvo\)/);
+    expect(readFileSync(join(SRC, 'componentes', 'auth', 'entrar.tsx'), 'utf8')).toContain('className="link-solto" href="/recuperar-senha"');
+    expect(readFileSync(join(SRC, 'componentes', 'auth', 'recuperar.tsx'), 'utf8')).toContain('className="link-solto" href="/entrar"');
+  });
+
+  it('ações da equipe não quebram linha no desktop e voltam a quebrar nos cartões do celular', () => {
+    expect(css).toMatch(/\.acoes-linha \{[^}]*flex-wrap: nowrap/);
+    expect(css).toMatch(/\.acoes-linha \.botao \{ white-space: nowrap/);
+    expect(css).toMatch(/@media[^{]*\{[\s\S]*\.acoes-linha \{[^}]*flex-wrap: wrap/);
+  });
+});
+
 describe('textos aprovados pela Vera (não mudar sem passar por ela)', () => {
   it('mensagens genéricas de segurança, exatamente como definidas', () => {
     expect(`${SEGURANCA.loginFalhou.titulo} ${SEGURANCA.loginFalhou.texto}`).toBe('Não foi possível entrar. E-mail ou senha incorretos. Confira os dados e tente de novo.');

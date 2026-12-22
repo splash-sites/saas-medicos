@@ -229,6 +229,9 @@ export const PAINEL = {
   prontoTitulo: 'Seu painel está pronto',
   prontoTexto:
     'Agenda, pacientes, financeiro, documentos e auditoria aparecem no menu à medida que forem liberados. Por enquanto, você já pode entrar e organizar a equipe.',
+  // NOVO (não revisado pela Vera): início para quem não vê o item Equipe (secretária, médico, financeiro).
+  prontoTextoSemEquipe:
+    'Agenda, pacientes, financeiro, documentos e auditoria aparecem no menu à medida que forem liberados. Por enquanto, você já pode entrar e usar o painel.',
   carregando: 'Carregando o painel',
   falhaTrocar: 'Não foi possível trocar de consultório. Tente de novo.',
 } as const;

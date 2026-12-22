@@ -145,6 +145,14 @@ describe('início do painel', () => {
     desenhar(<PainelInicio conta={secretaria} />);
     expect(screen.queryByRole('heading', { name: 'Monte sua equipe' })).toBeNull();
     expect(screen.getByText('Secretária', { selector: '.etiqueta' })).toBeInTheDocument();
+    // F-3: quem não vê o item Equipe não recebe a promessa de organizar a equipe.
+    expect(screen.getByText(/você já pode entrar e usar o painel\./)).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/organizar a equipe/);
+  });
+
+  it('administrador continua com o texto aprovado ("entrar e organizar a equipe")', () => {
+    desenhar(<PainelInicio conta={admin} />);
+    expect(screen.getByText(/você já pode entrar e organizar a equipe\./)).toBeInTheDocument();
   });
 
   it('carregando: esqueleto com texto para leitor de tela', () => {

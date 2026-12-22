@@ -20,7 +20,8 @@ const TOKEN_DEMO = 'A'.repeat(43);
  * Estados por endereço: /demo/equipe?estado=vazio. Só existe em desenvolvimento (arquivos *.dev.tsx).
  */
 export function Demonstracao({ tela, estado }: { tela: TelaDemo; estado: string }) {
-  const servicos = useMemo(() => criarServicosDemo(), []);
+  // A tela do código só aparece se o serviço disser que já existe um fator; as outras partem de "sem fator".
+  const servicos = useMemo(() => criarServicosDemo(undefined, tela === 'codigo' ? 'codigo' : 'configurar'), [tela]);
   return <ProvedorServicos servicos={servicos}>{renderizar(tela, estado)}</ProvedorServicos>;
 }
 
@@ -31,7 +32,13 @@ function renderizar(tela: TelaDemo, estado: string) {
     case 'codigo':
       return <FormularioCodigo />;
     case 'configurar-2fa':
-      return <FluxoMfaConfigurar modo="convite" aoAtivar={async () => true} />;
+      return estado === 'convite' ? (
+        <div className="cartao largo">
+          <FluxoMfaConfigurar modo="convite" aoAtivar={async () => true} />
+        </div>
+      ) : (
+        <FluxoMfaConfigurar />
+      );
     case 'convite':
       return estado === 'invalido' ? (
         <FluxoConvite token="" tokenValido={false} />

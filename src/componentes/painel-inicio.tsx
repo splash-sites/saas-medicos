@@ -51,7 +51,7 @@ export function PainelInicio({ conta }: { conta: ContaNaTela }) {
         <h2 id="c-vazio" className="titulo-cartao">
           {PAINEL.prontoTitulo}
         </h2>
-        <p>{PAINEL.prontoTexto}</p>
+        <p>{eAdmin ? PAINEL.prontoTexto : PAINEL.prontoTextoSemEquipe}</p>
       </section>
     </>
   );

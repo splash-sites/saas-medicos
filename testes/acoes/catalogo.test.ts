@@ -6,6 +6,26 @@ import { catalogo } from '@/server/acoes';
 const RAIZ = join(__dirname, '..', '..');
 const CASOS = ['1 sucesso', '2 sem login', '3 papel errado', '4 outro consultório', '5 entrada inválida'] as const;
 
+const TEM_EXPECT = /\bexpect(?:\.\w+)?\(/;
+
+/** O trecho do caso: do título até o próximo `it(`. Texto vazio se o caso não existe. */
+export function corpoDoCaso(texto: string, caso: string): string {
+  const inicio = texto.search(new RegExp(`\\bit\\(\\s*['"\`]${caso}`));
+  if (inicio < 0) return '';
+  const resto = texto.slice(inicio + 3);
+  const fim = resto.search(/\n\s*it\(/);
+  return fim === -1 ? resto : resto.slice(0, fim);
+}
+
+describe('prova do catálogo: o caso precisa afirmar algo (F-8)', () => {
+  it('teste vazio com o título certo NÃO passa; com expect passa; título ausente não passa', () => {
+    const vazio = "it('1 sucesso', () => {});\nit('2 sem login', async () => { expect(1).toBe(1); });";
+    expect(corpoDoCaso(vazio, '1 sucesso')).not.toMatch(TEM_EXPECT);
+    expect(corpoDoCaso(vazio, '2 sem login')).toMatch(TEM_EXPECT);
+    expect(corpoDoCaso(vazio, '3 papel errado')).toBe('');
+  });
+});
+
 describe('catálogo de Server Actions (escopo 5.3)', () => {
   it('o catálogo não está vazio e não repete nome', () => {
     expect(catalogo.length).toBeGreaterThanOrEqual(6);
@@ -24,7 +44,7 @@ describe('catálogo de Server Actions (escopo 5.3)', () => {
       for (const caso of CASOS) {
         it(`tem o caso "${caso}"`, () => {
           const texto = existsSync(arquivo) ? readFileSync(arquivo, 'utf8') : '';
-          expect(texto).toMatch(new RegExp(`\\bit\\(\\s*['"\`]${caso}`));
+          expect(corpoDoCaso(texto, caso), `o caso "${caso}" não tem nenhum expect`).toMatch(TEM_EXPECT);
         });
       }
 

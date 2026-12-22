@@ -71,7 +71,7 @@ export function FormularioPedidoSenha() {
             {t.enviar}
           </BotaoEnvio>
           <p className="centro mt-5 sem-margem">
-            <a href="/entrar">{t.voltar}</a>
+            <a className="link-solto" href="/entrar">{t.voltar}</a>
           </p>
         </form>
       </section>

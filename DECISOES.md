@@ -97,3 +97,15 @@ Telas de `(auth)` e `(equipe)` feitas a partir do desenho da Maya (`design/fatia
 - Lacuna 3: o cadastro do convite não pede nome e o `signUp` não grava `user_metadata`. O nome vem de `membros.nome`, digitado pelo admin.
 - R3-3 (`every` no teste de origem), R3-4 (`server-only` em `leituras/equipe.ts`), R3-5 (`/2fa/configurar` redireciona quem tem aal2).
 - Ainda abertos, para a fumaça com a Iara: lacunas 1, 2 e 4, R3-1 e R3-2.
+
+### Correções do QA do Teo (F-1 a F-9)
+
+- F-1: a demo mostra `/demo/codigo` de verdade (serviço de demonstração responde "código") e `/demo/configurar-2fa` na variante real, com cartão; `?estado=convite` mostra o passo 2 do convite.
+- F-2: ao abrir "Convidar pessoa" o foco vai para o nome; com erro, o foco vai para o primeiro campo com erro e cada erro tem `role="alert"` e `aria-describedby`.
+- F-4: nenhum papel marcado de partida; a validação exige ao menos um.
+- F-5: botão Mostrar, logo e links soltos ("Esqueci minha senha", "Voltar para entrar") com 44 px. Links dentro de frase (ciência do aviso) ficam como estão.
+- F-6: ações da equipe sem quebra no desktop; no celular voltam a quebrar nos cartões.
+- F-7: novo tipo de rota `token` (`/convite/*`, `/nova-senha`) com `Referrer-Policy: no-referrer` por cabeçalho.
+- F-8: o teste do catálogo exige ao menos um `expect` dentro de cada caso (e prova que um teste vazio não passa).
+- F-9: não reproduzido (execução fria isolada: 45 s, 637 testes). Causa provável: CPU ocupada pelo teste de build na primeira execução. `testTimeout` subiu de 60 s para 120 s. Node 24 continua sem teste (rodamos no 26). Achado extra: o teste E2E falhava com um `.env.local` de modelo (valores vazios); ele agora define as variáveis opcionais e não depende do arquivo.
+- F-3: início do painel sem o item Equipe usa "você já pode entrar e usar o painel" (`PAINEL.prontoTextoSemEquipe`, NOVO, a Vera confere); o admin mantém o texto aprovado.
