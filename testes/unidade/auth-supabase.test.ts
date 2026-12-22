@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { criarServicoAuth } from '@/lib/servicos/auth-supabase';
+import { criarServicoAuth, sessaoVeioDoConvite } from '@/lib/servicos/auth-supabase';
 
 type Resp = Record<string, unknown>;
 interface Fake {
   signInWithPassword: ReturnType<typeof vi.fn>;
   getSession: ReturnType<typeof vi.fn>;
+  getClaims: ReturnType<typeof vi.fn>;
   signOut: ReturnType<typeof vi.fn>;
   resetPasswordForEmail: ReturnType<typeof vi.fn>;
   exchangeCodeForSession: ReturnType<typeof vi.fn>;
@@ -17,6 +18,7 @@ function cliente(sobrescrever: Partial<Record<keyof Fake | 'mfa', unknown>> = {}
   const auth: Fake = {
     signInWithPassword: vi.fn(async () => ({ data: {}, error: null })),
     getSession: vi.fn(async () => ({ data: { session: { x: 1 } } })),
+    getClaims: vi.fn(async () => ({ data: { claims: { email: 'Ma.Convidada@Exemplo.test', amr: [{ method: 'otp', timestamp: Math.floor(Date.now() / 1000) - 30 }] } }, error: null })),
     signOut: vi.fn(async () => ({ error: null })),
     resetPasswordForEmail: vi.fn(async () => ({ data: {}, error: null })),
     exchangeCodeForSession: vi.fn(async () => ({ data: {}, error: null })),
@@ -150,19 +152,49 @@ describe('serviço de autenticação (Supabase, com cliente falso)', () => {
     expect(await a.servico.definirNovaSenha('x'.repeat(12))).toEqual({ tipo: 'erro' });
   });
 
-  it('definirSenhaConvite: com sessão troca a senha; sem sessão não troca nada; erro e exceção viram "erro"', async () => {
+  it('sessaoVeioDoConvite: só "otp"/"invite" recente e sem senha; formato estranho recusa (R4-4)', () => {
+    const agora = 1_800_000_000;
+    expect(sessaoVeioDoConvite({ amr: [{ method: 'otp', timestamp: agora - 60 }] }, agora)).toBe(true);
+    expect(sessaoVeioDoConvite({ amr: [{ method: 'invite', timestamp: agora - 3600 }] }, agora)).toBe(true);
+    expect(sessaoVeioDoConvite({ amr: [{ method: 'otp', timestamp: agora - 3601 }] }, agora)).toBe(false); // velha
+    expect(sessaoVeioDoConvite({ amr: [{ method: 'otp', timestamp: agora - 60 }, { method: 'password', timestamp: agora - 10 }] }, agora)).toBe(false);
+    expect(sessaoVeioDoConvite({ amr: [{ method: 'password', timestamp: agora }] }, agora)).toBe(false);
+    expect(sessaoVeioDoConvite({ amr: [{ method: 'otp' }] }, agora)).toBe(false); // sem hora
+    expect(sessaoVeioDoConvite({ amr: [] }, agora)).toBe(false);
+    expect(sessaoVeioDoConvite({ amr: 'otp' }, agora)).toBe(false);
+    expect(sessaoVeioDoConvite({}, agora)).toBe(false);
+    expect(sessaoVeioDoConvite(null, agora)).toBe(false);
+    expect(sessaoVeioDoConvite({ amr: [{ method: 'otp', timestamp: Math.floor(Date.now() / 1000) }] })).toBe(true); // hora real
+  });
+
+  it('definirSenhaConvite: só com sessão nascida do link do convite troca a senha; conta que entrou por senha NUNCA; erro e exceção viram "erro"', async () => {
     const a = cliente();
     expect(await a.servico.definirSenhaConvite('senha longa 123')).toEqual({ tipo: 'ok' });
     expect(a.auth.updateUser).toHaveBeenCalledWith({ password: 'senha longa 123' });
     expect(a.auth.signUp).not.toHaveBeenCalled(); // cadastro público desligado: o app nunca chama signUp
     a.auth.updateUser.mockClear();
-    a.auth.getSession.mockResolvedValue({ data: { session: null } });
+    a.auth.getClaims.mockResolvedValue({ data: { claims: { amr: [{ method: 'password', timestamp: Math.floor(Date.now() / 1000) }] } }, error: null });
+    expect(await a.servico.definirSenhaConvite('senha longa 123')).toEqual({ tipo: 'sem-sessao' });
+    a.auth.getClaims.mockResolvedValue({ data: null, error: { message: 'sem sessão' } });
     expect(await a.servico.definirSenhaConvite('senha longa 123')).toEqual({ tipo: 'sem-sessao' });
     expect(a.auth.updateUser).not.toHaveBeenCalled();
-    a.auth.getSession.mockResolvedValue({ data: { session: { x: 1 } } });
+    a.auth.getClaims.mockResolvedValue({ data: { claims: { amr: [{ method: 'otp', timestamp: Math.floor(Date.now() / 1000) }] } }, error: null });
     a.auth.updateUser.mockResolvedValue({ data: {}, error: { message: 'x' } as Resp });
     expect(await a.servico.definirSenhaConvite('senha longa 123')).toEqual({ tipo: 'erro' });
     a.auth.updateUser.mockRejectedValue(new Error('rede'));
     expect(await a.servico.definirSenhaConvite('senha longa 123')).toEqual({ tipo: 'erro' });
+    a.auth.getClaims.mockRejectedValue(new Error('rede'));
+    expect(await a.servico.definirSenhaConvite('senha longa 123')).toEqual({ tipo: 'erro' });
+  });
+
+  it('emailDaSessao: e-mail das claims em minúsculas; sem sessão, sem e-mail ou exceção dão null', async () => {
+    const a = cliente();
+    expect(await a.servico.emailDaSessao()).toBe('ma.convidada@exemplo.test');
+    a.auth.getClaims.mockResolvedValue({ data: { claims: {} }, error: null });
+    expect(await a.servico.emailDaSessao()).toBeNull();
+    a.auth.getClaims.mockResolvedValue({ data: null, error: { message: 'x' } });
+    expect(await a.servico.emailDaSessao()).toBeNull();
+    a.auth.getClaims.mockRejectedValue(new Error('rede'));
+    expect(await a.servico.emailDaSessao()).toBeNull();
   });
 });

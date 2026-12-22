@@ -104,3 +104,29 @@ describe('convidarMembro: pontos do review e da Maya', () => {
     expect(await contar(amb.c, `select 1 from app.convites where email = 'sem.entrega@example.com'`)).toBe(1);
   });
 });
+
+describe('convidarMembro: validade e reconvite (R4-3)', () => {
+  it('o convite vale 24 h, a mesma validade do link do Auth', async () => {
+    amb.sessao.entrar(amb.c.usuarios.adminA, amb.c.A);
+    const r = await convidarMembro({ nome: 'Pessoa Teste', email: 'validade@example.com', papeis: ['medico'] });
+    expect(r.ok).toBe(true);
+    const horas = await amb.c.pg.query<{ h: number }>(`select extract(epoch from (expira_em - criado_em)) / 3600 as h from app.convites where email = 'validade@example.com'`);
+    expect(Math.round(Number(horas.rows[0]!.h))).toBe(24);
+  });
+
+  it('reconvite gera um link NOVO do Auth a cada convite (conta nunca confirmada não fica com link vencido) e a entrega usa o link novo', async () => {
+    const { definirAdminAuth } = await import('@/server/admin/auth-admin');
+    const hashes: string[] = [];
+    definirAdminAuth({ gerarLinkConvite: async () => ({ tipo: 'novo', tokenHash: `hash_novo_${hashes.push('x')}_0123456789` }), apagarConta: async () => undefined });
+    amb.sessao.entrar(amb.c.usuarios.adminA, amb.c.A);
+    await convidarMembro({ nome: 'Pessoa Teste', email: 'reconvite@example.com', papeis: ['medico'] });
+    await convidarMembro({ nome: 'Pessoa Teste', email: 'reconvite@example.com', papeis: ['medico'] });
+    definirAdminAuth({ gerarLinkConvite: async () => ({ tipo: 'novo', tokenHash: 'hash_de_teste_0123456789' }), apagarConta: async () => undefined });
+    expect(hashes).toHaveLength(2);
+    expect(amb.entregues.map((e) => e.link)).toEqual([
+      expect.stringContaining('token_hash=hash_novo_1_0123456789'),
+      expect.stringContaining('token_hash=hash_novo_2_0123456789'),
+    ]);
+    expect(amb.entregues[0]!.link).not.toBe(amb.entregues[1]!.link);
+  });
+});

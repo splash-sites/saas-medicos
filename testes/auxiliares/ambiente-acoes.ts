@@ -25,7 +25,7 @@ export function prepararAmbienteAcoes(): AmbienteAcoes {
     definirBanco(ambiente.banco);
     definirFonteSessao(ambiente.sessao);
     // Dublê da Admin API: nenhuma chamada de rede e nenhuma chave de serviço nos testes.
-    definirAdminAuth({ gerarLinkConvite: async () => ({ tipo: 'novo', tokenHash: 'hash_de_teste_0123456789' }) });
+    definirAdminAuth({ gerarLinkConvite: async () => ({ tipo: 'novo', tokenHash: 'hash_de_teste_0123456789' }), apagarConta: async () => undefined });
     definirEntregador(async (convite) => {
       ambiente.entregues.push(convite);
       return true;

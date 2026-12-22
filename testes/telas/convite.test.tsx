@@ -131,6 +131,36 @@ describe('aceitar convite', () => {
     expect(s.auth.definirSenhaConvite).not.toHaveBeenCalled();
   });
 
+  it('logado com OUTRA conta: o aceite nem é tentado e aparece "Este convite é para outro e-mail"; o botão sai da conta', async () => {
+    const s = criarServicosFalsos();
+    s.auth.situacaoMfa.mockResolvedValue('pronto');
+    s.auth.emailDaSessao.mockResolvedValue('outra.pessoa@exemplo.test');
+    const { user } = desenhar(<FluxoConvite token={TOKEN} convite={CONVITE} existente />, s);
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Este convite é para outro e-mail.');
+    expect(screen.getByText('Você entrou com uma conta diferente da do convite. Saia e entre com o e-mail que recebeu o convite.')).toBeInTheDocument();
+    expect(s.acoes.aceitarConvite).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Sair e entrar com outra conta' }));
+    expect(s.auth.sair).toHaveBeenCalled();
+    await waitFor(() => expect(roteador.replace).toHaveBeenCalledWith('/entrar'));
+  });
+
+  it('logado sem e-mail legível (sessão estranha): trata como outra conta, nunca aceita', async () => {
+    const s = criarServicosFalsos();
+    s.auth.situacaoMfa.mockResolvedValue('pronto');
+    s.auth.emailDaSessao.mockResolvedValue(null);
+    desenhar(<FluxoConvite token={TOKEN} convite={CONVITE} existente />, s);
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Este convite é para outro e-mail.');
+    expect(s.acoes.aceitarConvite).not.toHaveBeenCalled();
+  });
+
+  it('a frase "já tem uma conta" (Vera): texto final com a saída "Peça um novo convite"', async () => {
+    const s = criarServicosFalsos();
+    s.auth.situacaoMfa.mockResolvedValue('sem-sessao');
+    desenhar(<FluxoConvite token={TOKEN} convite={CONVITE} existente />, s);
+    expect(await screen.findByText(/O e-mail deste convite já tem uma conta\. Entre com a sua senha e o código de segurança\./)).toHaveTextContent('Não encontra o e-mail? Peça um novo convite a quem convidou você.');
+    expect(s.auth.emailDaSessao).not.toHaveBeenCalled();
+  });
+
   it('conta que já existe, sem sessão (ou convite recusado): manda entrar primeiro e nunca troca a senha', async () => {
     const s = criarServicosFalsos();
     s.auth.situacaoMfa.mockResolvedValue('sem-sessao');

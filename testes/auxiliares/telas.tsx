@@ -16,6 +16,7 @@ export function criarServicosFalsos(): { auth: { [K in keyof ServicoAuth]: Retur
       prepararMfa: vi.fn(async () => ({ tipo: 'ok', fatorId: 'fator-1', qrCode: 'data:image/svg+xml;utf8,%3Csvg%2F%3E', chave: 'JBSWY3DPEHPK3PXP' })),
       confirmarMfa: vi.fn(async () => ({ tipo: 'ok' })),
       verificarCodigo: vi.fn(async () => ({ tipo: 'ok' })),
+      emailDaSessao: vi.fn(async () => 'ma.convidada@exemplo.test'),
       sair: vi.fn(async () => undefined),
       pedirNovaSenha: vi.fn(async () => ({ tipo: 'ok' })),
       validarLinkRecuperacao: vi.fn(async () => 'valido'),

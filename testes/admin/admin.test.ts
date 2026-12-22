@@ -4,16 +4,20 @@ import { prepararLinkConvite } from '@/server/admin/convites';
 import { consultarConvitePublico, LIMITE_CONSULTA } from '@/server/admin/convite-publico';
 import { hashIp, ipDaRequisicao } from '@/server/cripto/ip';
 import { hashToken } from '@/server/cripto/tokens';
-import { comoServico } from '@/server/db/como-servico';
-import { criarCenario, criarConviteDireto, type Cenario } from '../auxiliares/cenario';
+import { comoPublico, comoRotina } from '@/server/db/como-papel';
+import { limparContasDeConvites } from '@/server/admin/limpeza-convites';
+import { mascararEmail } from '@/lib/email-mascara';
+import { criarCenario, criarConviteDireto, criarUsuario, type Cenario } from '../auxiliares/cenario';
 import { bancoDePGlite } from '../auxiliares/pglite';
 
 const gerar = vi.fn();
-vi.mock('@supabase/supabase-js', () => ({ createClient: () => ({ auth: { admin: { generateLink: gerar } } }) }));
+const apagar = vi.fn();
+vi.mock('@supabase/supabase-js', () => ({ createClient: () => ({ auth: { admin: { generateLink: gerar, deleteUser: apagar } } }) }));
 
 afterEach(() => {
   definirAdminAuth(null);
   gerar.mockReset();
+  apagar.mockReset();
   delete process.env['SUPABASE_SECRET_KEY'];
 });
 
@@ -47,7 +51,7 @@ describe('Admin API do Auth (chave de serviço, com dublê)', () => {
 
 describe('link do e-mail de convite', () => {
   it('conta nova: passa por /auth/confirmar e o token do convite fica depois do # (nunca em query)', async () => {
-    definirAdminAuth({ gerarLinkConvite: async () => ({ tipo: 'novo', tokenHash: 'a b/c' }) });
+    definirAdminAuth({ gerarLinkConvite: async () => ({ tipo: 'novo', tokenHash: 'a b/c' }), apagarConta: async () => undefined });
     const r = await prepararLinkConvite({ token: 'TOKEN_DO_CONVITE', email: 'a@example.com' });
     expect(r.contaNova).toBe(true);
     expect(r.link).toBe('https://app.exemplo.test/auth/confirmar?token_hash=a%20b%2Fc&type=invite#TOKEN_DO_CONVITE');
@@ -55,7 +59,7 @@ describe('link do e-mail de convite', () => {
   });
 
   it('conta existente: só o nosso link, sem token_hash', async () => {
-    definirAdminAuth({ gerarLinkConvite: async () => ({ tipo: 'existente' }) });
+    definirAdminAuth({ gerarLinkConvite: async () => ({ tipo: 'existente' }), apagarConta: async () => undefined });
     expect(await prepararLinkConvite({ token: 'TOKEN_DO_CONVITE', email: 'a@example.com' })).toEqual({
       link: 'https://app.exemplo.test/convite?existente=1#TOKEN_DO_CONVITE',
       contaNova: false,
@@ -113,10 +117,79 @@ describe('consulta pública do convite (banco, papel de serviço, limite por HMA
     expect(JSON.stringify(k.rows)).not.toContain(ip);
   });
 
-  it('o papel de serviço NÃO lê as tabelas direto (só as funções liberadas)', async () => {
+  it('o papel app_publico NÃO lê as tabelas direto (só as duas funções liberadas) e a rotina não vira o público', async () => {
     const banco = bancoDePGlite(c.pg);
-    await expect(comoServico(banco, (tx) => tx.query('select * from app.convites'))).rejects.toMatchObject({ code: '42501' });
-    await expect(comoServico(banco, (tx) => tx.query('select * from app.membros'))).rejects.toMatchObject({ code: '42501' });
+    await expect(comoPublico(banco, (tx) => tx.query('select * from app.convites'))).rejects.toMatchObject({ code: '42501' });
+    await expect(comoPublico(banco, (tx) => tx.query('select * from app.membros'))).rejects.toMatchObject({ code: '42501' });
+    await expect(comoRotina(banco, (tx) => tx.query('select * from app.convites'))).rejects.toMatchObject({ code: '42501' });
     expect(hashToken(tokenOk)).toMatch(/^[0-9a-f]{64}$/);
+  });
+});
+
+describe('máscara do e-mail: a do navegador é igual à do banco', () => {
+  it.each([['marina.oliveira@example.com', 'M'], ['ana@example.com', 'N'], ['ab@example.com', 'O'], ['abcd@example.com', 'P'], ['a@example.com', 'Q']])('%s', async (email, letra) => {
+    const c = await criarCenario();
+    const tk = letra.repeat(43);
+    await criarConviteDireto(c.pg, c.A, c.usuarios.adminA, email, ['medico'], tk);
+    const r = await consultarConvitePublico({ token: tk, ip: '192.0.2.1' }, bancoDePGlite(c.pg), 'chave');
+    expect(r).toMatchObject({ tipo: 'ok', email: mascararEmail(email) });
+  });
+});
+
+describe('apagar conta (Admin API, com dublê)', () => {
+  it('chama deleteUser com o id; erro vira exceção sem a mensagem do Supabase; sem chave falha fechada', async () => {
+    await expect(obterAdminAuth().apagarConta('u1')).rejects.toThrow('SUPABASE_SECRET_KEY ausente');
+    process.env['SUPABASE_SECRET_KEY'] = 'chave-de-servico-fake';
+    apagar.mockResolvedValue({ data: {}, error: null });
+    await obterAdminAuth().apagarConta('u1');
+    expect(apagar).toHaveBeenCalledWith('u1');
+    apagar.mockResolvedValue({ data: null, error: { status: 500, message: 'detalhe interno' } });
+    await expect(obterAdminAuth().apagarConta('u1')).rejects.toThrow('deleteUser: 500');
+    apagar.mockResolvedValue({ data: null, error: { message: 'x' } });
+    await expect(obterAdminAuth().apagarConta('u1')).rejects.toThrow('deleteUser: falhou');
+  });
+});
+
+describe('rotina de limpeza de contas de convites não aceitos', () => {
+  it('apaga só os candidatos, audita cada exclusão sem e-mail e segue se uma exclusão falhar', async () => {
+    const c = await criarCenario();
+    const banco = bancoDePGlite(c.pg);
+    const u1 = await criarUsuario(c.pg, 'limpa.um@example.com');
+    const u2 = await criarUsuario(c.pg, 'limpa.dois@example.com');
+    const u3 = await criarUsuario(c.pg, 'limpa.recente@example.com');
+    for (const [email, token, dias] of [['limpa.um@example.com', 'tk-rotina-um-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 40], ['limpa.dois@example.com', 'tk-rotina-dois-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 45], ['limpa.recente@example.com', 'tk-rotina-rec-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 3]] as const) {
+      const id = await criarConviteDireto(c.pg, c.A, c.usuarios.adminA, email, ['medico'], token);
+      await c.pg.query(`update app.convites set criado_em = now() - make_interval(days => $2 + 5), expira_em = now() - make_interval(days => $2) where id = $1`, [id, dias]);
+    }
+    const apagadas: string[] = [];
+    const admin = {
+      gerarLinkConvite: async () => ({ tipo: 'existente' as const }),
+      apagarConta: async (id: string) => {
+        if (id === u1) throw Object.assign(new Error('rede'), { code: 'XX' });
+        apagadas.push(id);
+      },
+    };
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const r = await limparContasDeConvites(30, banco, admin);
+    log.mockRestore();
+    expect(r).toEqual({ candidatas: 2, apagadas: 1, falhas: 1 });
+    expect(apagadas).toEqual([u2]);
+    expect(apagadas).not.toContain(u3);
+    const aud = await c.pg.query<{ ator_tipo: string; acao: string; detalhes: unknown }>(`select ator_tipo, acao, detalhes from app.auditoria where entidade = 'contas_de_convite'`);
+    expect(aud.rows).toEqual([{ ator_tipo: 'sistema', acao: 'excluir', detalhes: { motivo: 'convite_nao_aceito', dias: 30 } }]);
+    expect(JSON.stringify(aud.rows)).not.toContain('@');
+  });
+
+  it('log de falha leva só o código; exceção sem código vira "falhou"', async () => {
+    const c = await criarCenario();
+    const u = await criarUsuario(c.pg, 'limpa.log@example.com');
+    const id = await criarConviteDireto(c.pg, c.A, c.usuarios.adminA, 'limpa.log@example.com', ['medico'], 'tk-rotina-log-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+    await c.pg.query(`update app.convites set criado_em = now() - interval '90 days', expira_em = now() - interval '80 days' where id = $1`, [id]);
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const r = await limparContasDeConvites(30, bancoDePGlite(c.pg), { gerarLinkConvite: async () => ({ tipo: 'existente' }), apagarConta: async () => Promise.reject('texto com limpa.log@example.com') });
+    expect(r).toEqual({ candidatas: 1, apagadas: 0, falhas: 1 });
+    expect(JSON.stringify(log.mock.calls)).not.toContain('limpa.log');
+    log.mockRestore();
+    expect(u).toBeTruthy();
   });
 });

@@ -86,7 +86,7 @@ describe('equipe: convidar', () => {
     expect(within(janela).getByLabelText('Nome da pessoa')).toHaveFocus();
     expect(within(janela).getByRole('checkbox', { name: 'Administrador' })).toHaveAccessibleDescription(/Não vê os documentos dos pacientes/);
     expect(within(janela).getByRole('checkbox', { name: 'Financeiro' })).toHaveAccessibleDescription('Cuida de todo o financeiro. Dos pacientes, vê apenas o nome. A agenda é só para consulta: não pode alterar.');
-    expect(within(janela).getByText(/O convite vale por 48 horas\./)).toBeInTheDocument();
+    expect(within(janela).getByText(/O convite vale por 24 horas\./)).toBeInTheDocument();
   });
 
   it('validações: nome curto, e-mail inválido e nenhum papel; nada é enviado', async () => {
@@ -134,7 +134,7 @@ describe('equipe: convidar', () => {
     await user.click(within(janela).getByRole('checkbox', { name: 'Médico' }));
     await user.click(screen.getByRole('button', { name: 'Enviar convite' }));
     await waitFor(() => expect(s.acoes.convidarMembro).toHaveBeenCalledWith({ nome: 'Pessoa Teste', email: 'pessoa.teste@exemplo.test', papeis: ['medico', 'secretaria'] }));
-    expect(await screen.findByText('Convite enviado para pessoa.teste@exemplo.test. Vale por 48 horas.')).toBeInTheDocument();
+    expect(await screen.findByText('Convite enviado para pessoa.teste@exemplo.test. Vale por 24 horas.')).toBeInTheDocument();
     expect(roteador.refresh).toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).toBeNull();
   });

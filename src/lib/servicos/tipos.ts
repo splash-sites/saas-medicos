@@ -29,6 +29,8 @@ export interface ServicoAuth {
   confirmarMfa(fatorId: string, codigo: string): Promise<ResultadoCodigo>;
   /** Código das entradas seguintes (fator já ativado). */
   verificarCodigo(codigo: string): Promise<ResultadoCodigo>;
+  /** E-mail da conta que está logada agora (minúsculas), ou null sem sessão. Só para comparar com o convite na tela. */
+  emailDaSessao(): Promise<string | null>;
   sair(): Promise<void>;
   /** Sempre "ok" para o usuário, exista a conta ou não; "erro" só se o pedido nem saiu do navegador. */
   pedirNovaSenha(email: string): Promise<{ tipo: 'ok' } | { tipo: 'erro' }>;
@@ -37,7 +39,9 @@ export interface ServicoAuth {
   definirNovaSenha(senha: string): Promise<ResultadoNovaSenha>;
   /**
    * Conta NOVA do convite: o servidor já a criou (Admin API) e confirmou o e-mail, com sessão. Aqui só se define a senha.
-   * Sem sessão: o link não passou por /auth/confirmar (ou venceu).
+   * Só vale se a sessão acabou de nascer do link do convite (método "otp"/"invite" no `amr` do token, recente e sem
+   * login por senha): quem já tem conta e abre o convite sem passar pelo link NUNCA troca a senha (R4-4).
+   * Sem isso: `sem-sessao`.
    */
   definirSenhaConvite(senha: string): Promise<ResultadoSenhaConvite>;
 }

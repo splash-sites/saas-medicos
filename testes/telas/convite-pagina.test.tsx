@@ -55,4 +55,23 @@ describe('página do convite (token no #)', () => {
     expect(window.location.search).toBe('?existente=1');
     expect(window.location.hash).toBe('');
   });
+
+  it('?existente=1 com token inválido, vencido ou usado: a MESMA tela genérica, sem a frase "já tem uma conta" (Vera)', async () => {
+    const generico = 'Este convite não está mais válido';
+    const casos: [string, ReturnType<typeof resposta>][] = [
+      ['/convite?existente=1#../../x', resposta({})],
+      ['/convite?existente=1', resposta({})],
+      [`/convite?existente=1#${TOKEN}`, resposta({ convite: null })],
+      [`/convite?existente=1#${TOKEN}`, resposta({ erro: 'LIMITE_EXCEDIDO' }, false)],
+    ];
+    for (const [url, buscar] of casos) {
+      window.history.replaceState(null, '', url);
+      const s = criarServicosFalsos();
+      const a = desenhar(<PaginaConviteCliente buscar={buscar as unknown as typeof fetch} />, s);
+      await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(generico));
+      expect(screen.queryByText(/já tem uma conta/)).toBeNull();
+      expect(s.auth.situacaoMfa).not.toHaveBeenCalled();
+      a.unmount();
+    }
+  });
 });

@@ -147,14 +147,37 @@ export const AUTH = {
       titulo: 'Abra o link do e-mail de novo.',
       texto: 'Para criar a senha, abra o link que enviamos por e-mail. Se ele já foi usado ou venceu, peça um novo convite a quem convidou você.',
     },
-    // NOVO (não revisado pela Vera): quem já tem conta entra primeiro e depois abre o link do convite outra vez.
+    // Texto proposto pela Vera (rodada 3, R3-1): "já tem uma conta" só aparece depois de o token ser validado.
     entrarPrimeiro: {
       titulo: 'Entre na sua conta para aceitar o convite.',
-      texto: 'Seu e-mail já tem conta. Entre com a sua senha e o código de segurança. Depois, abra de novo o link do convite que recebeu por e-mail.',
+      texto:
+        'O e-mail deste convite já tem uma conta. Entre com a sua senha e o código de segurança. Depois, abra de novo o link do convite que recebeu por e-mail. Não encontra o e-mail? Peça um novo convite a quem convidou você.',
       entrar: 'Entrar',
+    },
+    // NOVO (texto proposto pela Iara, MARCADO PARA A VERA): quem entrou com outra conta e abriu o link do convite.
+    outroEmail: {
+      titulo: 'Este convite é para outro e-mail.',
+      texto: 'Você entrou com uma conta diferente da do convite. Saia e entre com o e-mail que recebeu o convite.',
+      sair: 'Sair e entrar com outra conta',
     },
     carregandoConvite: 'Abrindo o convite',
     falha: { titulo: 'Não foi possível continuar.', texto: 'Tente de novo em instantes.' },
+  },
+  // NOVO (não revisado pela Vera): página do botão "Continuar" do link do e-mail (a verificação só roda no clique).
+  confirmar: {
+    tituloConvite: 'Continuar para o convite',
+    tituloSenha: 'Continuar para criar a nova senha',
+    texto: 'Para a sua segurança, o acesso só é liberado quando você clicar no botão abaixo.',
+    continuar: 'Continuar',
+    confirmando: 'Confirmando...',
+    cancelar: 'Não fui eu que pedi',
+    falha: { titulo: 'Não foi possível continuar.', texto: 'Tente de novo em instantes.' },
+  },
+  // NOVO (não revisado pela Vera): link do convite vencido ou já usado (substitui o envio para /entrar).
+  linkVencidoConvite: {
+    titulo: 'Este link venceu.',
+    texto: 'O link do convite vale por 24 horas e só pode ser usado uma vez. Peça um novo convite a quem convidou você.',
+    entrar: 'Já tenho conta: entrar',
   },
   recuperar: {
     titulo: 'Esqueceu a senha?',
@@ -273,7 +296,7 @@ export const EQUIPE = {
   },
   convite: {
     titulo: 'Convidar pessoa',
-    ajuda: 'A pessoa recebe um e-mail com um link para criar a senha. O convite vale por 48 horas.',
+    ajuda: 'A pessoa recebe um e-mail com um link para criar a senha. O convite vale por 24 horas.',
     nome: 'Nome da pessoa',
     nomeErro: 'Digite o nome da pessoa, com pelo menos 2 letras.',
     email: 'E-mail da pessoa',
@@ -292,7 +315,7 @@ export const EQUIPE = {
     cancelar: 'Cancelar',
     enviar: 'Enviar convite',
     enviando: 'Enviando...',
-    enviado: (email: string) => `Convite enviado para ${email}. Vale por 48 horas.`,
+    enviado: (email: string) => `Convite enviado para ${email}. Vale por 24 horas.`,
   },
   papeis: {
     titulo: (nome: string) => `Mudar papéis de ${nome}`,

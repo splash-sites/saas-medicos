@@ -131,3 +131,30 @@ A migration `0006_convite_publico_e_emails.sql` está escrita e testada no PGlit
 - **Desligar o cadastro público** no painel do Supabase.
 - Trocar os modelos de e-mail de Invite (não usado: nosso e-mail leva o link) e de **Reset Password** para `{{ .SiteURL }}/auth/confirmar?token_hash={{ .TokenHash }}&type=recovery`.
 - Depois, o Davi aplica a 0006 no Supabase dev.
+
+
+## Rodada 4 da Iara: ajustes do Rafael (R4-1 a R4-6) e da Vera (rodada 3)
+
+A migration `0006` continua **não aplicada** (foi reescrita aqui, antes de o Davi aplicar). Nenhuma chave real neste ambiente.
+
+**Rafael**
+1. **R4-1.** Nada de `service_role`. A 0006 cria `app_publico` (só executa `convite_publico` e `consumir_limite`) e `app_rotina` (só `contas_de_convites_vencidos` e `registrar_auditoria_sistema`): `nologin`, `noinherit`, sem `bypassrls`, sem leitura de tabela (testado: nenhuma tabela de `app` nem `auth.users`). `grant ... to current_user` no fim do bloco de papéis dá ao papel que aplica a migration a associação com `SET` [a confirmar na fumaça, S3 item 15]. `comoServico` virou `comoPublico` / `comoRotina` (`src/server/db/como-papel.ts`). A troca da conexão para `app_servidor` (item 18) segue para antes da produção.
+2. **R4-2.** `GET /auth/confirmar` é uma página com o botão "Continuar" e **não consome nada**. O `verifyOtp` roda no `POST /auth/confirmar/verificar` (confere `Origin`, destino fixo por tipo). O `#` do convite nunca sai do navegador: quem soma o `#` ao destino é o componente, depois da resposta.
+3. **R4-3.** Validade do convite passou de 48 h para **24 h** (`CONVITE_VALIDADE_HORAS`, `src/server/convites/validade.ts`), igual ao máximo do link do Auth. **O Selso precisa deixar a validade do link em 24 h no painel** (Auth > Email > OTP expiry = 86400 s) [a confirmar o limite no painel]. Reconvite: cada `convidarMembro` chama `generateLink` de novo, então conta nunca confirmada recebe link novo (testado com dublê; o comportamento real do `generateLink` para conta não confirmada fica na fumaça). Link vencido ou usado de **convite** vai para `/link-vencido` (nova página), não para `/entrar`. Os textos "vale por 48 horas" viraram "24 horas" (Vera revisar).
+4. **R4-4.** `definirSenhaConvite` só troca a senha se o `amr` do token tem `otp`/`invite` de até 1 h e **nenhum** `password` (`sessaoVeioDoConvite`). Recusa em dúvida (falha fechada). **A conferir na fumaça:** o formato real do `amr`. Se o Supabase usar outro nome de método, a conta nova fica sem poder definir a senha e o ajuste é de uma linha. Painel: ligar a troca de senha segura (pede reautenticação) [a confirmar no plano].
+5. **R4-5.** `emails_da_equipe` avalia `tem_papel` uma vez (`(select ...)`).
+6. **R4-6.** `src/instrumentation.ts` registra no log, ao subir em produção, os **nomes** de `SUPABASE_SECRET_KEY`, `IP_CHAVE_HASH` e `CRON_SECRET` que faltam (nunca valores).
+
+**Vera**
+5. `entrarPrimeiro` com o texto dela ("O e-mail deste convite já tem uma conta... Não encontra o e-mail? Peça um novo convite a quem convidou você.").
+6. `?existente=1` só vale depois de o token ser validado na consulta pública; token inválido, vencido, usado ou consulta limitada mostram a tela genérica, sem a frase (testado nos 4 casos).
+7. Logado com outra conta: o aceite nem é tentado; tela "Este convite é para outro e-mail." com botão "Sair e entrar com outra conta". A comparação é entre a máscara do e-mail da sessão e a do convite (mesma regra no banco e no navegador, testada igual). **Texto proposto pela Iara, marcar para a Vera.**
+8. Máscara: até 3 caracteres antes do `@` mostra 1 (já era assim no banco); testado nos limites 1, 2, 3 e 4.
+9. **Rotina de limpeza.** `app.contas_de_convites_vencidos(p_dias)` lista contas sem vínculo de membro, sem convite pendente ou aceito e com o último convite vencido há mais de N dias. `GET /api/rotinas/limpar-convites` (cron, `Authorization: Bearer CRON_SECRET`) apaga pela Admin API (`deleteUser`) e grava auditoria de sistema (`excluir`, `contas_de_convite`, sem e-mail). Prazo em `CONVITE_RETENCAO_DIAS` (padrão **30, provisório**; o advogado define o final). **Não agendei:** não há `vercel.json` com cron; o Davi agenda (diária) junto com o deploy.
+
+### Textos novos para a Vera
+`AUTH.confirmar` (página do botão Continuar), `AUTH.linkVencidoConvite`, `AUTH.convite.outroEmail`; ajuste "24 horas" em `EQUIPE.convite.ajuda` e `enviado`.
+
+### O que o Selso precisa fazer (acréscimos)
+- Validade do link do Auth em 24 h; `CRON_SECRET` (Sensitive) e, se quiser outro prazo, `CONVITE_RETENCAO_DIAS`.
+- O Davi aplica a 0006 e agenda a rotina.

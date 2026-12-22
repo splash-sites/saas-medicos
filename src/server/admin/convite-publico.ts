@@ -3,7 +3,7 @@ import type { Papel } from '@/lib/validacao/comum';
 import { tokenConvite } from '@/lib/validacao/comum';
 import { hashToken } from '../cripto/tokens';
 import { hashIp } from '../cripto/ip';
-import { comoServico } from '../db/como-servico';
+import { comoPublico } from '../db/como-papel';
 import { obterBanco } from '../db/conexao';
 import type { Banco } from '../db/tipos';
 import { lerAmbiente } from '../env';
@@ -18,8 +18,8 @@ export type ConsultaConvite =
   | { tipo: 'entrada-invalida' };
 
 /**
- * Consulta pública do convite (antes do login). Chamada só pelo servidor, com o papel de serviço, que só
- * executa funções do banco. Token inexistente, usado, revogado ou vencido: a mesma resposta.
+ * Consulta pública do convite (antes do login). Chamada só pelo servidor, com o papel mínimo `app_publico`, que só
+ * executa duas funções do banco (R4-1). Token inexistente, usado, revogado ou vencido: a mesma resposta.
  * O e-mail volta MASCARADO. A chave do HMAC do IP vem do ambiente.
  */
 export async function consultarConvitePublico(
@@ -31,7 +31,7 @@ export async function consultarConvitePublico(
   if (!token.success) return { tipo: 'entrada-invalida' };
   if (!chaveIp) throw new Error('IP_CHAVE_HASH ausente');
 
-  return comoServico(banco, async (tx) => {
+  return comoPublico(banco, async (tx) => {
     const lim = await tx.query<{ ok: boolean }>('select app.consumir_limite($1, $2, $3) as ok', [
       `convite_publico:${hashIp(dados.ip, chaveIp)}`,
       LIMITE_CONSULTA.maximo,

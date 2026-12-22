@@ -23,6 +23,8 @@ const esquema = z.object({
   IP_CHAVE_HASH: z.string().min(1).optional(),
   PORTAL_URL: z.url().optional(),
   CRON_SECRET: z.string().min(1).optional(),
+  /** Dias depois do vencimento em que a conta de um convite NÃO aceito é apagada. Padrão provisório 30; o advogado define o valor final. */
+  CONVITE_RETENCAO_DIAS: z.coerce.number().int().min(1).max(3650).optional(),
 });
 
 export type Ambiente = z.infer<typeof esquema>;

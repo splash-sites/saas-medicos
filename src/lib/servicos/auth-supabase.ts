@@ -21,6 +21,24 @@ function limite(erro: ErroAuth | null | undefined): boolean {
   return !!erro && (erro.status === 429 || erro.code === 'over_request_rate_limit' || erro.code === 'over_email_send_rate_limit');
 }
 
+const JANELA_LINK_CONVITE_S = 3600;
+
+interface Metodo {
+  method?: string;
+  timestamp?: number;
+}
+
+/**
+ * A sessão acabou de nascer do link do convite? O `amr` do token lista os métodos de login: o link do e-mail deixa
+ * "otp" (ou "invite") recente; entrar por senha deixa "password". Quem tem conta e já entrou antes nunca cai aqui (R4-4).
+ * [a confirmar na fumaça: formato exato do `amr` no token do Supabase]. Em dúvida, recusa (falha fechada).
+ */
+export function sessaoVeioDoConvite(claims: { amr?: unknown } | null | undefined, agoraS: number = Date.now() / 1000): boolean {
+  const amr = Array.isArray(claims?.amr) ? (claims.amr as Metodo[]) : [];
+  if (amr.length === 0 || amr.some((m) => m.method === 'password')) return false;
+  return amr.some((m) => (m.method === 'otp' || m.method === 'invite') && typeof m.timestamp === 'number' && agoraS - m.timestamp <= JANELA_LINK_CONVITE_S);
+}
+
 export function criarServicoAuth(criarCliente: CriarCliente = clientePadrao, origem: () => string = () => window.location.origin): ServicoAuth {
   let cliente: Pick<SupabaseClient, 'auth'> | null = null;
   const sb = () => (cliente ??= criarCliente());
@@ -135,12 +153,22 @@ export function criarServicoAuth(criarCliente: CriarCliente = clientePadrao, ori
 
     async definirSenhaConvite(senha) {
       try {
-        const { data } = await sb().auth.getSession();
-        if (!data.session) return { tipo: 'sem-sessao' };
+        const { data } = await sb().auth.getClaims();
+        if (!data || !sessaoVeioDoConvite(data.claims)) return { tipo: 'sem-sessao' };
         const { error } = await sb().auth.updateUser({ password: senha });
         return error ? { tipo: 'erro' } : { tipo: 'ok' };
       } catch {
         return { tipo: 'erro' };
+      }
+    },
+
+    async emailDaSessao() {
+      try {
+        const { data } = await sb().auth.getClaims();
+        const email = data?.claims.email;
+        return typeof email === 'string' && email.length > 0 ? email.toLowerCase() : null;
+      } catch {
+        return null;
       }
     },
   };

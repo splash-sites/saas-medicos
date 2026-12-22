@@ -63,6 +63,9 @@ export function criarAuthDemo(atraso = 500, situacao: 'configurar' | 'codigo' = 
       await esperar(atraso);
       return codigo === '000000' ? { tipo: 'codigo' } : codigo === '111111' ? { tipo: 'limite' } : { tipo: 'ok' };
     },
+    async emailDaSessao() {
+      return 'marina.oliveira@exemplo.test';
+    },
     async sair() {},
     async pedirNovaSenha() {
       await esperar(atraso);

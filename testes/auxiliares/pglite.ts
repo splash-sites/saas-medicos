@@ -40,7 +40,7 @@ export function bancoComContagem(banco: Banco): Banco & { aberturas: number } {
   return envoltorio;
 }
 
-export type PerfilBanco = { sub: string | null; aal: string; papel: 'authenticated' | 'anon' | 'service_role' };
+export type PerfilBanco = { sub: string | null; aal: string; papel: 'authenticated' | 'anon' | 'service_role' | 'app_publico' | 'app_rotina' };
 
 export interface ResultadoTentativa {
   permitido: boolean;
@@ -88,3 +88,7 @@ export const comoAnonimo = <T>(pg: PGlite, fn: (tx: Executor) => Promise<T>) =>
   comoPerfil(pg, { sub: null, aal: 'aal1', papel: 'anon' }, fn);
 export const comoServico = <T>(pg: PGlite, fn: (tx: Executor) => Promise<T>) =>
   comoPerfil(pg, { sub: null, aal: 'aal2', papel: 'service_role' }, fn);
+export const comoPublico = <T>(pg: PGlite, fn: (tx: Executor) => Promise<T>) =>
+  comoPerfil(pg, { sub: null, aal: 'aal1', papel: 'app_publico' }, fn);
+export const comoRotina = <T>(pg: PGlite, fn: (tx: Executor) => Promise<T>) =>
+  comoPerfil(pg, { sub: null, aal: 'aal1', papel: 'app_rotina' }, fn);

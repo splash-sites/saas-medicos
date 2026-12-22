@@ -2,13 +2,15 @@ import { convidarMembroEntrada } from '@/lib/validacao/acoes';
 import { literalPapeis } from '@/lib/validacao/comum';
 import { prepararLinkConvite } from '../../admin/convites';
 import { entregarConvite } from '../../convites/entrega';
+import { CONVITE_VALIDADE_HORAS } from '../../convites/validade';
 import { gerarToken, hashToken } from '../../cripto/tokens';
 import { acao } from '../acao';
 import { ErroAcao } from '../resultado';
 
 /**
  * Admin convida alguém por e-mail. O token (256 bits) só existe em memória: no banco vai o SHA-256.
- * Convite pendente anterior para o mesmo e-mail é revogado. O token NÃO volta para o navegador:
+ * Convite pendente anterior para o mesmo e-mail é revogado, e o link do Auth é gerado de novo (conta nunca confirmada
+ * recebe link novo; R4-3). Vale 24 h, como o link do Auth. O token NÃO volta para o navegador:
  * segue só para o entregador de e-mail (que ainda depende do SMTP, S7).
  */
 export const convidarMembro = acao({
@@ -28,10 +30,10 @@ export const convidarMembro = acao({
     );
     const token = gerarToken();
     const r = await tx.query<{ id: string; expira_em: Date | string }>(
-      `insert into app.convites (consultorio_id, email, nome, papeis, token_hash)
-       values ($1, $2, $3, $4::app.papel_membro[], $5)
+      `insert into app.convites (consultorio_id, email, nome, papeis, token_hash, expira_em)
+       values ($1, $2, $3, $4::app.papel_membro[], $5, now() + make_interval(hours => $6))
        returning id, expira_em`,
-      [consultorioId, entrada.email, entrada.nome, literalPapeis(entrada.papeis), hashToken(token)],
+      [consultorioId, entrada.email, entrada.nome, literalPapeis(entrada.papeis), hashToken(token), CONVITE_VALIDADE_HORAS],
     );
     const linha = r.rows[0];
     if (!linha) throw new Error('convite sem retorno');

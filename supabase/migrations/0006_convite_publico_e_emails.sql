@@ -1,6 +1,19 @@
--- 0006: consulta pública do convite (só o servidor, com a chave de serviço), e-mails da equipe (só admin)
--- e limites por tipo fixos dentro do banco (R2-2 do review).
+-- 0006: papéis mínimos do servidor (app_publico, app_rotina), consulta pública do convite, e-mails da equipe (só admin),
+-- limpeza de contas de convites não aceitos e limites por tipo fixos dentro do banco (R2-2 do review).
 -- Escrita para ser aplicada no Supabase dev pelo Davi, depois de 0001 a 0005. Não é idempotente.
+
+-- ---------------------------------------------------------------------------
+-- R4-1: papéis próprios e MÍNIMOS para o que o servidor faz sem usuário logado. Sem login, sem bypassrls, sem
+-- permissão em nenhuma tabela: só executam as funções listadas abaixo (todas security definer).
+-- Não usamos o service_role do Supabase: ele tem BYPASSRLS e permissões largas fora do schema app.
+-- ---------------------------------------------------------------------------
+create role app_publico nologin noinherit;
+create role app_rotina nologin noinherit;
+grant usage on schema app to app_publico, app_rotina;
+-- O papel que CONECTA precisa poder assumi-los (set local role). No Supabase dev é o "postgres" do pooler.
+-- Antes da produção a conexão passa a ser um usuário próprio (app_servidor); a associação vai para ele (S3, item 18).
+grant app_publico to current_user;
+grant app_rotina to current_user;
 
 -- ---------------------------------------------------------------------------
 -- Lacuna 1: dados do convite ANTES do login (nome do consultório, papéis, e-mail mascarado).
@@ -28,7 +41,8 @@ as $$
      and c.excluido_em is null
 $$;
 revoke all on function app.convite_publico(text) from public;
-grant execute on function app.convite_publico(text) to service_role;
+grant execute on function app.convite_publico(text) to app_publico;
+grant execute on function app.consumir_limite(text, integer, integer) to app_publico;
 
 -- ---------------------------------------------------------------------------
 -- Lacuna 2: e-mail dos membros para a lista da equipe. Só admin do consultório; lê auth.users.
@@ -46,10 +60,50 @@ as $$
     from app.membros m
     join auth.users u on u.id = m.user_id
    where m.consultorio_id = p_consultorio
-     and app.tem_papel(p_consultorio, array['admin']::app.papel_membro[])
+     and (select app.tem_papel(p_consultorio, array['admin']::app.papel_membro[])) -- avaliado UMA vez (R4-5)
 $$;
 revoke all on function app.emails_da_equipe(uuid) from public;
 grant execute on function app.emails_da_equipe(uuid) to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Vera (rodada 3, C.1): a Admin API cria a conta ANTES de a pessoa aceitar. Conta de convite nunca aceito não pode
+-- ficar para sempre. Esta função só LISTA os candidatos; quem apaga é a rotina do servidor (Admin API), que
+-- depois registra a auditoria de sistema. Prazo em dias vem de fora (padrão provisório 30; o advogado define o final).
+-- Candidato: sem nenhum vínculo de membro (ativo ou não), sem convite pendente, com convite(s) vencido(s) e não aceito(s)
+-- e o ÚLTIMO vencimento há mais de p_dias dias.
+-- ---------------------------------------------------------------------------
+create function app.contas_de_convites_vencidos(p_dias integer, p_limite integer default 200)
+returns table (user_id uuid, consultorio_id uuid, convite_id uuid)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if p_dias is null or p_dias < 1 or p_dias > 3650 or p_limite is null or p_limite < 1 or p_limite > 1000 then
+    raise exception 'parâmetro inválido' using errcode = '22023';
+  end if;
+  return query
+    select u.id, ult.consultorio_id, ult.id
+      from auth.users u
+      join lateral (
+        select v.id, v.consultorio_id, v.expira_em
+          from app.convites v
+         where v.email = lower(u.email)
+         order by v.expira_em desc, v.id
+         limit 1
+      ) ult on true
+     where ult.expira_em < now() - make_interval(days => p_dias)
+       and not exists (select 1 from app.convites v where v.email = lower(u.email) and v.aceito_em is not null)
+       and not exists (select 1 from app.convites v where v.email = lower(u.email) and v.aceito_em is null and v.revogado_em is null and v.expira_em > now())
+       and not exists (select 1 from app.membros m where m.user_id = u.id)
+     order by ult.expira_em, u.id
+     limit p_limite;
+end;
+$$;
+revoke all on function app.contas_de_convites_vencidos(integer, integer) from public;
+grant execute on function app.contas_de_convites_vencidos(integer, integer) to app_rotina;
+grant execute on function app.registrar_auditoria_sistema(uuid, text, text, text, uuid, jsonb) to app_rotina;
 
 -- ---------------------------------------------------------------------------
 -- R2-2: máximo e janela deixam de ser parâmetros de quem chama. Ficam fixos aqui, por tipo.

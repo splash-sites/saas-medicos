@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
+import { mascararEmail } from '@/lib/email-mascara';
 import { useServicos } from '@/lib/servicos/contexto';
 import { AUTH, LINKS_LEGAIS, SEGURANCA, rotuloPapeis } from '@/lib/textos';
 import type { Papel } from '@/lib/validacao/comum';
@@ -15,7 +16,7 @@ export interface DadosConvite {
   email: string;
 }
 
-type Etapa = 'senha' | 'mfa' | 'invalido' | 'entrar';
+type Etapa = 'senha' | 'mfa' | 'invalido' | 'entrar' | 'outro-email';
 
 /**
  * `existente`: o e-mail já tinha conta (o link do e-mail é só /convite#token). Não se cria nem se troca senha:
@@ -64,6 +65,10 @@ export function FluxoConvite({ token, convite = null, tokenValido = true, existe
     if (!existente || !tokenValido || jaTentou.current) return;
     jaTentou.current = true;
     auth.situacaoMfa().then(async (situacao) => {
+      if (situacao === 'sem-sessao') return setEtapa('entrar');
+      // Logado com OUTRA conta: o aceite nem é tentado (o banco também recusaria). Compara só a máscara do e-mail.
+      const logado = await auth.emailDaSessao();
+      if (logado === null || !convite || mascararEmail(logado) !== convite.email) return setEtapa('outro-email');
       if (situacao === 'pronto') {
         if (!(await aceitar())) setEtapa('entrar');
       } else setEtapa('entrar');
@@ -77,6 +82,28 @@ export function FluxoConvite({ token, convite = null, tokenValido = true, existe
         <section className="cartao" aria-labelledby="titulo-ver">
           <h1 id="titulo-ver" className="so-leitor">{AUTH.convite.tituloGenerico}</h1>
           <p role="status" className="sem-margem">{AUTH.convite.carregandoConvite}</p>
+        </section>
+      </CascaAuth>
+    );
+  }
+
+  if (etapa === 'outro-email') {
+    const o = AUTH.convite.outroEmail;
+    return (
+      <CascaAuth legal>
+        <section className="cartao" aria-labelledby="titulo-outro">
+          <h1 id="titulo-outro">{o.titulo}</h1>
+          <p className="lead">{o.texto}</p>
+          <button
+            type="button"
+            className="botao cheio"
+            onClick={async () => {
+              await auth.sair();
+              router.replace('/entrar');
+            }}
+          >
+            {o.sair}
+          </button>
         </section>
       </CascaAuth>
     );
