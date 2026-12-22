@@ -17,9 +17,9 @@ export interface Cenario {
   conviteA: string;
 }
 
-export async function criarUsuario(pg: PGlite, email: string, confirmado = true): Promise<string> {
+export async function criarUsuario(pg: PGlite, email: string, confirmado = true, convidado = false): Promise<string> {
   const id = randomUUID();
-  await pg.query('insert into auth.users (id, email, email_confirmed_at) values ($1, $2, $3)', [id, email, confirmado ? new Date() : null]);
+  await pg.query('insert into auth.users (id, email, email_confirmed_at, invited_at) values ($1, $2, $3, $4)', [id, email, confirmado ? new Date() : null, convidado ? new Date() : null]);
   return id;
 }
 
@@ -47,7 +47,7 @@ export async function criarConviteDireto(
 ): Promise<string> {
   const r = await pg.query<{ id: string }>(
     `insert into app.convites (consultorio_id, email, papeis, token_hash, criado_por, expira_em)
-     values ($1, $2, $3::app.papel_membro[], $4, $5, ${extras.expiraEmSql ?? "now() + interval '48 hours'"}) returning id`,
+     values ($1, $2, $3::app.papel_membro[], $4, $5, ${extras.expiraEmSql ?? "now() + interval '24 hours'"}) returning id`,
     [consultorioId, email, `{${papeis.join(',')}}`, hashToken(token), criadoPor],
   );
   return r.rows[0]!.id;

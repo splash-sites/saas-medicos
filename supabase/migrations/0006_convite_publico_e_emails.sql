@@ -66,11 +66,20 @@ revoke all on function app.emails_da_equipe(uuid) from public;
 grant execute on function app.emails_da_equipe(uuid) to authenticated;
 
 -- ---------------------------------------------------------------------------
+-- R4-3 (Vera/Rafael): a validade do convite é 24 h em TODO caminho. O default de 48 h da 0004 deixa de valer
+-- (a aplicação já grava 24 h explicitamente; isto fecha qualquer insert sem expira_em).
+-- R5-2: índice por e-mail para as buscas da rotina de limpeza e do reconvite.
+-- ---------------------------------------------------------------------------
+alter table app.convites alter column expira_em set default (now() + interval '24 hours');
+create index convites_email_idx on app.convites (email);
+
+-- ---------------------------------------------------------------------------
 -- Vera (rodada 3, C.1): a Admin API cria a conta ANTES de a pessoa aceitar. Conta de convite nunca aceito não pode
 -- ficar para sempre. Esta função só LISTA os candidatos; quem apaga é a rotina do servidor (Admin API), que
 -- depois registra a auditoria de sistema. Prazo em dias vem de fora (padrão provisório 30; o advogado define o final).
--- Candidato: sem nenhum vínculo de membro (ativo ou não), sem convite pendente, com convite(s) vencido(s) e não aceito(s)
--- e o ÚLTIMO vencimento há mais de p_dias dias.
+-- Candidato: conta NASCIDA DE CONVITE (auth.users.invited_at preenchido; R5-1: a exclusão no Auth não tem volta, então
+-- conta criada por outro caminho nunca entra), sem nenhum vínculo de membro (ativo ou não), sem convite pendente, com
+-- convite(s) vencido(s) e não aceito(s) e o ÚLTIMO vencimento há mais de p_dias dias.
 -- ---------------------------------------------------------------------------
 create function app.contas_de_convites_vencidos(p_dias integer, p_limite integer default 200)
 returns table (user_id uuid, consultorio_id uuid, convite_id uuid)
@@ -93,7 +102,8 @@ begin
          order by v.expira_em desc, v.id
          limit 1
       ) ult on true
-     where ult.expira_em < now() - make_interval(days => p_dias)
+     where u.invited_at is not null
+       and ult.expira_em < now() - make_interval(days => p_dias)
        and not exists (select 1 from app.convites v where v.email = lower(u.email) and v.aceito_em is not null)
        and not exists (select 1 from app.convites v where v.email = lower(u.email) and v.aceito_em is null and v.revogado_em is null and v.expira_em > now())
        and not exists (select 1 from app.membros m where m.user_id = u.id)

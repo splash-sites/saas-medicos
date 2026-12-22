@@ -14,6 +14,8 @@ export interface ResultadoLimpeza {
   falhas: number;
 }
 
+export type ResultadoListagem = { modo: 'listar'; candidatas: number };
+
 /**
  * Apaga as contas do Auth criadas por convite que nunca foi aceito (minimização, LGPD). A conta só entra se não
  * tiver nenhum vínculo de membro e nenhum convite pendente ou aceito, e se o último convite venceu há mais de `dias`.
@@ -23,10 +25,13 @@ export async function limparContasDeConvites(
   dias: number = RETENCAO_PADRAO_DIAS,
   banco: Banco = obterBanco(),
   admin: AdminAuth = obterAdminAuth(),
-): Promise<ResultadoLimpeza> {
+  soListar = false,
+): Promise<ResultadoLimpeza | ResultadoListagem> {
   const lista = await comoRotina(banco, (tx) =>
     tx.query<{ user_id: string; consultorio_id: string; convite_id: string }>('select user_id, consultorio_id, convite_id from app.contas_de_convites_vencidos($1)', [dias]),
   );
+  // Modo "só listar" (R5-1): primeira execução no dev. Devolve só a contagem; não apaga, não audita, nem toca na Admin API.
+  if (soListar) return { modo: 'listar', candidatas: lista.rows.length };
   let apagadas = 0;
   let falhas = 0;
   for (const conta of lista.rows) {

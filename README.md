@@ -7,7 +7,7 @@ Só dados fictícios. Nenhum dado real de paciente (padrão P3).
 ## O que já existe
 
 - Next.js (App Router) + TypeScript estrito, versões fixas.
-- `supabase/migrations/`: consultórios, membros (admin, médico, secretária, financeiro), convites (token só como hash, 48 h), profissionais, auditoria append-only, limites de requisição, funções de RLS e de auditoria. Schema `app`, não exposto na API.
+- `supabase/migrations/`: consultórios, membros (admin, médico, secretária, financeiro), convites (token só como hash, validade de 24 h em todo caminho), profissionais, auditoria append-only, limites de requisição, funções de RLS e de auditoria. Schema `app`, não exposto na API.
 - `src/server/db`: `comoUsuario` (transação com claims + `set local role authenticated`).
 - `src/server/acoes`: wrapper `acao` (zod, usuário verificado, aal2, papel, consultório ativo, auditoria, erro genérico) e as 8 ações: criar consultório, convidar membro, aceitar convite, mudar papel, desativar membro, refazer 2FA (só marca), trocar consultório ativo e revogar convite. O catálogo (`index.ts`) é conferido por teste.
 - `src/server/leituras/`: leituras só de SELECT, sob RLS, para as telas (consultórios do usuário, equipe) e os guardas das páginas (`pagina.ts`: login, aal2, consultório ativo).

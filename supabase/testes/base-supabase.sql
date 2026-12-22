@@ -12,7 +12,8 @@ create schema auth;
 create table auth.users (
   id uuid primary key default gen_random_uuid(),
   email text unique,
-  email_confirmed_at timestamptz
+  email_confirmed_at timestamptz,
+  invited_at timestamptz -- no Supabase: preenchido quando a conta nasce de convite
 );
 
 create function auth.uid() returns uuid

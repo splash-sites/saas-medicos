@@ -158,3 +158,14 @@ A migration `0006` continua **não aplicada** (foi reescrita aqui, antes de o Da
 ### O que o Selso precisa fazer (acréscimos)
 - Validade do link do Auth em 24 h; `CRON_SECRET` (Sensitive) e, se quiser outro prazo, `CONVITE_RETENCAO_DIAS`.
 - O Davi aplica a 0006 e agenda a rotina.
+
+
+## Rodada 5 da Iara: ajustes da Vera (rodada 4) e do Rafael (R5-1, R5-2)
+
+A 0006 continua **não aplicada** (mudanças feitas nela).
+
+- **Vera R4-1.** Botão da página do link: convite = "Não esperava este convite"; nova senha = "Não fui eu que pedi". Os dois levam a `/nada-alterado?tipo=...` ("Tudo certo, nada foi alterado." + texto por tipo, exatamente como a Vera propôs). A página não chama o servidor, não consome o link e não registra nada.
+- **Vera R4-2.** `AUTH.linkVencidoConvite`: título "Este link não está mais válido." e texto "Ele pode ter vencido (o link do convite vale por 24 horas), já ter sido usado ou ter sido cancelado. Peça um novo convite a quem convidou você." (título e texto separados, como no arquivo dela; o pedido do coordenador juntava os dois). Link inexistente cai na mesma página.
+- **Vera R4-3.** O default de 48 h da 0004 foi trocado para 24 h na 0006 (`alter column expira_em set default`). A aplicação já gravava 24 h explicitamente; nenhum outro `insert` em `convites` existe em `src/` (conferido). README atualizado. Teste: insert sem `expira_em` grava 24 h.
+- **R5-1.** `contas_de_convites_vencidos` exige `auth.users.invited_at is not null`. Teste: conta sem `invited_at` nunca entra. **A conferir na fumaça:** que o `generateLink` de convite preenche `invited_at` no Supabase real; se não preencher, a lista fica VAZIA (falha segura) e o ajuste é outro critério. Rota: `GET /api/rotinas/limpar-convites?modo=listar` devolve só `{ modo: "listar", candidatas: N }`, sem apagar, sem auditar e sem tocar na Admin API (exige o mesmo `CRON_SECRET`). Na primeira execução no dev, rodar assim antes de o Davi agendar o cron.
+- **R5-2.** `convites_email_idx` na 0006.

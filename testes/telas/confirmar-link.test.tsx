@@ -3,6 +3,7 @@ import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import PaginaConfirmar from '@/app/auth/confirmar/page';
 import PaginaLinkVencido from '@/app/(auth)/link-vencido/page';
+import PaginaNadaAlterado from '@/app/(auth)/nada-alterado/page';
 import { ConfirmarLink } from '@/componentes/auth/confirmar-link';
 import { RedirecionamentoFalso } from '../auxiliares/navegacao-falsa';
 import { desenhar } from '../auxiliares/telas';
@@ -37,12 +38,13 @@ describe('página do link do e-mail (R4-2)', () => {
     const ir = vi.fn();
     const a = desenhar(<ConfirmarLink tokenHash="abcDEF123_-xyz" tipo="recovery" buscar={resposta({ destino: '/nova-senha' }) as unknown as typeof fetch} ir={ir} />);
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Continuar para criar a nova senha');
-    expect(screen.getByRole('link', { name: 'Não fui eu que pedi' })).toHaveAttribute('href', '/recuperar-senha');
+    expect(screen.getByRole('link', { name: 'Não fui eu que pedi' })).toHaveAttribute('href', '/nada-alterado?tipo=recovery');
     await a.user.click(screen.getByRole('button', { name: 'Continuar' }));
     await waitFor(() => expect(ir).toHaveBeenCalledWith('/nova-senha'));
     a.unmount();
     const b = desenhar(<ConfirmarLink tokenHash="abcDEF123_-xyz" tipo="invite" buscar={resposta({ destino: '/link-vencido' }) as unknown as typeof fetch} ir={ir} />);
-    expect(screen.getByRole('link', { name: 'Não fui eu que pedi' })).toHaveAttribute('href', '/entrar');
+    expect(screen.getByRole('link', { name: 'Não esperava este convite' })).toHaveAttribute('href', '/nada-alterado?tipo=invite');
+    expect(screen.queryByRole('link', { name: 'Não fui eu que pedi' })).toBeNull();
     await b.user.click(screen.getByRole('button', { name: 'Continuar' }));
     await waitFor(() => expect(ir).toHaveBeenLastCalledWith('/link-vencido'));
   });
@@ -68,8 +70,21 @@ describe('página do link do e-mail (R4-2)', () => {
 
   it('página "link vencido": uma tela só, sem dizer o motivo, com saída para entrar', () => {
     desenhar(<PaginaLinkVencido />);
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Este link venceu.');
-    expect(screen.getByText(/vale por 24 horas e só pode ser usado uma vez/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Este link não está mais válido.');
+    expect(screen.getByText('Ele pode ter vencido (o link do convite vale por 24 horas), já ter sido usado ou ter sido cancelado. Peça um novo convite a quem convidou você.')).toBeInTheDocument();
+    expect(screen.queryByText(/venceu\./)).toBeNull(); // não afirma a causa
     expect(screen.getByRole('link', { name: 'Já tenho conta: entrar' })).toHaveAttribute('href', '/entrar');
+  });
+
+  it('destino do botão "não esperava": "Tudo certo, nada foi alterado." sem tocar no servidor, com o texto certo por tipo', async () => {
+    const a = desenhar(await PaginaNadaAlterado({ searchParams: Promise.resolve({ tipo: 'invite' }) }));
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Tudo certo, nada foi alterado.');
+    expect(screen.getByText('O convite não foi aceito. Você pode fechar esta página.')).toBeInTheDocument();
+    a.unmount();
+    const b = desenhar(await PaginaNadaAlterado({ searchParams: Promise.resolve({ tipo: 'recovery' }) }));
+    expect(screen.getByText(/Sua senha continua a mesma\. Você pode fechar esta página\. Se receber vários pedidos assim, avise um administrador do consultório\./)).toBeInTheDocument();
+    b.unmount();
+    desenhar(await PaginaNadaAlterado({ searchParams: Promise.resolve({ tipo: ['x', 'y'] }) })); // valor estranho: texto do convite, nada quebra
+    expect(screen.getByText('O convite não foi aceito. Você pode fechar esta página.')).toBeInTheDocument();
   });
 });

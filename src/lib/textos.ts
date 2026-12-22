@@ -170,13 +170,21 @@ export const AUTH = {
     texto: 'Para a sua segurança, o acesso só é liberado quando você clicar no botão abaixo.',
     continuar: 'Continuar',
     confirmando: 'Confirmando...',
-    cancelar: 'Não fui eu que pedi',
+    // Vera (rodada 4, R4-1): no convite a pessoa não "pediu" nada.
+    cancelarConvite: 'Não esperava este convite',
+    cancelarSenha: 'Não fui eu que pedi',
     falha: { titulo: 'Não foi possível continuar.', texto: 'Tente de novo em instantes.' },
   },
-  // NOVO (não revisado pela Vera): link do convite vencido ou já usado (substitui o envio para /entrar).
+  // Texto da Vera (rodada 4, R4-2): não afirma a causa (vencido, usado ou cancelado) nem para link inexistente.
+  // Destino do botão "Não esperava este convite" / "Não fui eu que pedi": nada é consumido nem alterado.
+  nadaAlterado: {
+    titulo: 'Tudo certo, nada foi alterado.',
+    textoConvite: 'O convite não foi aceito. Você pode fechar esta página.',
+    textoSenha: 'Sua senha continua a mesma. Você pode fechar esta página. Se receber vários pedidos assim, avise um administrador do consultório.',
+  },
   linkVencidoConvite: {
-    titulo: 'Este link venceu.',
-    texto: 'O link do convite vale por 24 horas e só pode ser usado uma vez. Peça um novo convite a quem convidou você.',
+    titulo: 'Este link não está mais válido.',
+    texto: 'Ele pode ter vencido (o link do convite vale por 24 horas), já ter sido usado ou ter sido cancelado. Peça um novo convite a quem convidou você.',
     entrar: 'Já tenho conta: entrar',
   },
   recuperar: {

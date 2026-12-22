@@ -7,7 +7,7 @@ import { registrarFalha } from '@/server/log';
 /**
  * GET /api/rotinas/limpar-convites (cron da Vercel, com `Authorization: Bearer <CRON_SECRET>`).
  * Apaga contas de convites vencidos e não aceitos há mais de CONVITE_RETENCAO_DIAS (padrão provisório: 30).
- * Sem CRON_SECRET configurado ou com segredo errado: 401, a mesma resposta, nada é lido do banco.
+ * `?modo=listar` devolve só a contagem de candidatas, sem apagar. Sem CRON_SECRET configurado ou com segredo errado: 401, a mesma resposta, nada é lido do banco.
  */
 const SEM_CACHE = { 'Cache-Control': 'private, no-store' };
 
@@ -29,7 +29,10 @@ export async function GET(requisicao: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ erro: 'NAO_AUTORIZADO' }, { status: 401, headers: SEM_CACHE });
   }
   try {
-    const r = await limparContasDeConvites(ambiente.CONVITE_RETENCAO_DIAS ?? RETENCAO_PADRAO_DIAS);
+    // ?modo=listar: só conta quem SERIA apagado (primeira execução no dev); não apaga nada.
+    const soListar = requisicao.nextUrl.searchParams.get('modo') === 'listar';
+    const dias = ambiente.CONVITE_RETENCAO_DIAS ?? RETENCAO_PADRAO_DIAS;
+    const r = soListar ? await limparContasDeConvites(dias, undefined, undefined, true) : await limparContasDeConvites(dias);
     return NextResponse.json(r, { headers: SEM_CACHE });
   } catch (erro) {
     registrarFalha('rotinaLimparConvites', typeof erro === 'object' && erro !== null && 'code' in erro ? String((erro as { code: unknown }).code) : 'falhou');

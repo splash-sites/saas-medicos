@@ -102,11 +102,11 @@ describe('limpeza de contas de convites não aceitos (Vera C.1)', () => {
     pg.query(`update app.convites set criado_em = now() - make_interval(days => $2 + 5), expira_em = now() - make_interval(days => $2) where id = $1`, [convite, dias]);
 
   it('lista só conta sem vínculo, sem convite pendente ou aceito e com o último convite vencido há mais de N dias', async () => {
-    const velha = await criarUsuario(pg, 'convidada.velha@example.com');
-    const recente = await criarUsuario(pg, 'convidada.recente@example.com');
-    const comVinculo = await criarUsuario(pg, 'convidada.vinculada@example.com');
-    const comPendente = await criarUsuario(pg, 'convidada.pendente@example.com');
-    const aceita = await criarUsuario(pg, 'convidada.aceita@example.com');
+    const velha = await criarUsuario(pg, 'convidada.velha@example.com', true, true);
+    const recente = await criarUsuario(pg, 'convidada.recente@example.com', true, true);
+    const comVinculo = await criarUsuario(pg, 'convidada.vinculada@example.com', true, true);
+    const comPendente = await criarUsuario(pg, 'convidada.pendente@example.com', true, true);
+    const aceita = await criarUsuario(pg, 'convidada.aceita@example.com', true, true);
     const a = await criarConviteDireto(pg, c.A, c.usuarios.adminA, 'convidada.velha@example.com', ['medico'], 'tk-limpeza-velha-aaaaaaaaaaaaaaaaaaaaaaaaaa');
     const b = await criarConviteDireto(pg, c.A, c.usuarios.adminA, 'convidada.recente@example.com', ['medico'], 'tk-limpeza-recente-aaaaaaaaaaaaaaaaaaaaaaa');
     const d = await criarConviteDireto(pg, c.A, c.usuarios.adminA, 'convidada.vinculada@example.com', ['medico'], 'tk-limpeza-vinc-aaaaaaaaaaaaaaaaaaaaaaaaaa');
@@ -125,6 +125,15 @@ describe('limpeza de contas de convites não aceitos (Vera C.1)', () => {
     const r = await candidatos(30);
     expect(r.rows).toEqual([{ user_id: velha, consultorio_id: c.A, convite_id: a }]);
     expect((await candidatos(5)).rows.map((x) => x.user_id).sort()).toEqual([velha, recente].sort());
+  });
+
+  it('R5-1: conta que NÃO nasceu de convite (invited_at vazio) nunca entra na lista, mesmo com convite vencido e sem vínculo', async () => {
+    const criadaAMao = await criarUsuario(pg, 'criada.a.mao@example.com', true, false);
+    const id = await criarConviteDireto(pg, c.A, c.usuarios.adminA, 'criada.a.mao@example.com', ['medico'], 'tk-limpeza-mao-aaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+    await venceHa(id, 100);
+    expect((await candidatos(30)).rows.map((x) => x.user_id)).not.toContain(criadaAMao);
+    await pg.query(`update auth.users set invited_at = now() where id = $1`, [criadaAMao]);
+    expect((await candidatos(30)).rows.map((x) => x.user_id)).toContain(criadaAMao);
   });
 
   it('prazo e limite fora da faixa são recusados; anônimo e usuário logado não executam', async () => {
@@ -166,5 +175,21 @@ describe('app.emails_da_equipe (lacuna 2)', () => {
     await expect(comoAnonimo(pg, (tx) => tx.query('select * from app.emails_da_equipe($1)', [c.A]))).rejects.toMatchObject({ code: '42501' });
     const col = await pg.query(`select 1 from information_schema.columns where table_schema = 'app' and table_name = 'membros' and column_name ilike '%mail%'`);
     expect(col.rows).toEqual([]);
+  });
+});
+
+describe('validade de 24 h em todo caminho e índice por e-mail (Vera R4-3, R5-2)', () => {
+  it('insert sem expira_em grava 24 h (o default de 48 h da 0004 foi trocado na 0006)', async () => {
+    const r = await pg.query<{ h: number }>(
+      `insert into app.convites (consultorio_id, email, papeis, token_hash, criado_por) values ($1, 'default.24h@example.com', '{medico}', $2, $3)
+       returning round(extract(epoch from (expira_em - criado_em)) / 3600)::int as h`,
+      [c.A, 'd'.repeat(64), c.usuarios.adminA],
+    );
+    expect(r.rows[0]!.h).toBe(24);
+  });
+
+  it('existe índice em convites(email)', async () => {
+    const r = await pg.query(`select 1 from pg_indexes where schemaname = 'app' and tablename = 'convites' and indexname = 'convites_email_idx' and indexdef like '%(email)%'`);
+    expect(r.rows).toHaveLength(1);
   });
 });

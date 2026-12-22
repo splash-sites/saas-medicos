@@ -154,9 +154,9 @@ describe('rotina de limpeza de contas de convites não aceitos', () => {
   it('apaga só os candidatos, audita cada exclusão sem e-mail e segue se uma exclusão falhar', async () => {
     const c = await criarCenario();
     const banco = bancoDePGlite(c.pg);
-    const u1 = await criarUsuario(c.pg, 'limpa.um@example.com');
-    const u2 = await criarUsuario(c.pg, 'limpa.dois@example.com');
-    const u3 = await criarUsuario(c.pg, 'limpa.recente@example.com');
+    const u1 = await criarUsuario(c.pg, 'limpa.um@example.com', true, true);
+    const u2 = await criarUsuario(c.pg, 'limpa.dois@example.com', true, true);
+    const u3 = await criarUsuario(c.pg, 'limpa.recente@example.com', true, true);
     for (const [email, token, dias] of [['limpa.um@example.com', 'tk-rotina-um-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 40], ['limpa.dois@example.com', 'tk-rotina-dois-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 45], ['limpa.recente@example.com', 'tk-rotina-rec-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 3]] as const) {
       const id = await criarConviteDireto(c.pg, c.A, c.usuarios.adminA, email, ['medico'], token);
       await c.pg.query(`update app.convites set criado_em = now() - make_interval(days => $2 + 5), expira_em = now() - make_interval(days => $2) where id = $1`, [id, dias]);
@@ -180,9 +180,21 @@ describe('rotina de limpeza de contas de convites não aceitos', () => {
     expect(JSON.stringify(aud.rows)).not.toContain('@');
   });
 
+  it('modo "só listar": devolve a contagem e não apaga, não audita e não chama a Admin API (R5-1)', async () => {
+    const c = await criarCenario();
+    await criarUsuario(c.pg, 'lista.so@example.com', true, true);
+    const id = await criarConviteDireto(c.pg, c.A, c.usuarios.adminA, 'lista.so@example.com', ['medico'], 'tk-rotina-lista-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+    await c.pg.query(`update app.convites set criado_em = now() - interval '90 days', expira_em = now() - interval '80 days' where id = $1`, [id]);
+    const apagarConta = vi.fn();
+    const r = await limparContasDeConvites(30, bancoDePGlite(c.pg), { gerarLinkConvite: async () => ({ tipo: 'existente' }), apagarConta }, true);
+    expect(r).toEqual({ modo: 'listar', candidatas: 1 });
+    expect(apagarConta).not.toHaveBeenCalled();
+    expect((await c.pg.query(`select 1 from app.auditoria where entidade = 'contas_de_convite'`)).rows).toEqual([]);
+  });
+
   it('log de falha leva só o código; exceção sem código vira "falhou"', async () => {
     const c = await criarCenario();
-    const u = await criarUsuario(c.pg, 'limpa.log@example.com');
+    const u = await criarUsuario(c.pg, 'limpa.log@example.com', true, true);
     const id = await criarConviteDireto(c.pg, c.A, c.usuarios.adminA, 'limpa.log@example.com', ['medico'], 'tk-rotina-log-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
     await c.pg.query(`update app.convites set criado_em = now() - interval '90 days', expira_em = now() - interval '80 days' where id = $1`, [id]);
     const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);

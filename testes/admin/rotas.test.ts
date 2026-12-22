@@ -135,6 +135,19 @@ describe('GET /api/rotinas/limpar-convites', () => {
     delete process.env['CRON_SECRET'];
   });
 
+  it('?modo=listar: só a contagem, sem apagar, e também exige o segredo', async () => {
+    const { GET } = await import('@/app/api/rotinas/limpar-convites/route');
+    const lista = (auth: string | null) => new NextRequest('https://app.exemplo.test/api/rotinas/limpar-convites?modo=listar', { headers: auth ? { authorization: auth } : {} });
+    process.env['CRON_SECRET'] = 'segredo-de-teste-123';
+    expect((await GET(lista(null))).status).toBe(401);
+    expect(limpar).not.toHaveBeenCalled();
+    limpar.mockResolvedValue({ modo: 'listar', candidatas: 3 });
+    const r = await GET(lista('Bearer segredo-de-teste-123'));
+    expect([r.status, await r.json()]).toEqual([200, { modo: 'listar', candidatas: 3 }]);
+    expect(limpar).toHaveBeenCalledWith(30, undefined, undefined, true);
+    delete process.env['CRON_SECRET'];
+  });
+
   it('falha interna: 500 sem detalhe', async () => {
     const { GET } = await import('@/app/api/rotinas/limpar-convites/route');
     process.env['CRON_SECRET'] = 'segredo-de-teste-123';

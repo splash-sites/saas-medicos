@@ -2,7 +2,6 @@
 
 import { useState, type FormEvent } from 'react';
 import { AUTH } from '@/lib/textos';
-import { DESTINO_LINK_FALHA } from '@/lib/validacao/link-auth';
 import { Alerta, BotaoEnvio, CascaAuth } from '../ui';
 
 /**
@@ -57,8 +56,8 @@ export function ConfirmarLink({ tokenHash, tipo, buscar = fetch, ir = (url: stri
           </BotaoEnvio>
         </form>
         <p className="centro mt-5 sem-margem">
-          <a className="link-solto" href={DESTINO_LINK_FALHA[tipo] === '/nova-senha' ? '/recuperar-senha' : '/entrar'}>
-            {t.cancelar}
+          <a className="link-solto" href={`/nada-alterado?tipo=${tipo}`}>
+            {tipo === 'invite' ? t.cancelarConvite : t.cancelarSenha}
           </a>
         </p>
       </section>
