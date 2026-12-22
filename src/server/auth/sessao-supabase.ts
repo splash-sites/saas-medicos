@@ -1,8 +1,7 @@
 import 'server-only';
-import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 import { uuid } from '@/lib/validacao/comum';
-import { lerAmbiente } from '../env';
+import { criarClienteSsr } from './cliente-ssr';
 import type { FonteSessao, UsuarioVerificado } from './sessao';
 
 export const COOKIE_CONSULTORIO_ATIVO = 'consultorio_ativo';
@@ -14,20 +13,7 @@ export const COOKIE_CONSULTORIO_ATIVO = 'consultorio_ativo';
 export function criarFonteSessaoSupabase(): FonteSessao {
   return {
     async usuario(): Promise<UsuarioVerificado | null> {
-      const env = lerAmbiente();
-      const jar = await cookies();
-      const supabase = createServerClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
-        cookies: {
-          getAll: () => jar.getAll(),
-          setAll: (lista) => {
-            try {
-              for (const { name, value, options } of lista) jar.set(name, value, options);
-            } catch {
-              // Chamado de um Server Component: a renovação de cookie fica por conta do middleware/ação.
-            }
-          },
-        },
-      });
+      const supabase = await criarClienteSsr();
       const { data, error } = await supabase.auth.getClaims();
       if (error || !data) return null;
       const sub = uuid.safeParse(data.claims.sub);

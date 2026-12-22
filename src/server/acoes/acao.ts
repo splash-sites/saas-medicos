@@ -30,9 +30,8 @@ export interface RegistroAuditoria {
 export type TipoLimite = 'criar_consultorio' | 'convidar_membro' | 'aceitar_convite';
 
 export interface Limite {
+  /** Máximo e janela ficam FIXOS dentro do banco, por tipo (R2-2). */
   tipo: TipoLimite;
-  maximo: number;
-  janelaSegundos: number;
 }
 
 export interface Definicao<S extends z.ZodType, R, P = R> {
@@ -133,9 +132,9 @@ export function acao<S extends z.ZodType, R, P = R>(definicao: Definicao<S, R, P
 
       // 4. Limite de requisições, em transação própria para o contador sobreviver a uma falha da ação.
       if (definicao.limite) {
-        const { tipo, maximo, janelaSegundos } = definicao.limite({ entrada, userId: usuario.userId });
+        const { tipo } = definicao.limite({ entrada, userId: usuario.userId });
         const dentro = await comoUsuario(banco, identidade, async (tx) => {
-          const r = await tx.query<{ ok: boolean }>('select app.consumir_limite_usuario($1, $2, $3) as ok', [tipo, maximo, janelaSegundos]);
+          const r = await tx.query<{ ok: boolean }>('select app.consumir_limite_usuario($1) as ok', [tipo]);
           return r.rows[0]?.ok === true;
         });
         if (!dentro) return falha('LIMITE_EXCEDIDO');

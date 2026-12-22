@@ -127,15 +127,14 @@ describe('serviço de autenticação (Supabase, com cliente falso)', () => {
     expect(await a.servico.pedirNovaSenha('a@exemplo.test')).toEqual({ tipo: 'erro' });
   });
 
-  it('validarLinkRecuperacao: sem código é inválido; código bom vira sessão; código vencido ou exceção é inválido', async () => {
+  it('validarLinkRecuperacao: com sessão (criada por /auth/confirmar) é válido; sem sessão ou exceção é inválido', async () => {
     const a = cliente();
-    expect(await a.servico.validarLinkRecuperacao(null)).toBe('invalido');
+    expect(await a.servico.validarLinkRecuperacao()).toBe('valido');
     expect(a.auth.exchangeCodeForSession).not.toHaveBeenCalled();
-    expect(await a.servico.validarLinkRecuperacao('codigo')).toBe('valido');
-    a.auth.exchangeCodeForSession.mockResolvedValue({ data: {}, error: { message: 'x' } });
-    expect(await a.servico.validarLinkRecuperacao('codigo')).toBe('invalido');
-    a.auth.exchangeCodeForSession.mockRejectedValue(new Error('rede'));
-    expect(await a.servico.validarLinkRecuperacao('codigo')).toBe('invalido');
+    a.auth.getSession.mockResolvedValue({ data: { session: null } });
+    expect(await a.servico.validarLinkRecuperacao()).toBe('invalido');
+    a.auth.getSession.mockRejectedValue(new Error('rede'));
+    expect(await a.servico.validarLinkRecuperacao()).toBe('invalido');
   });
 
   it('definirNovaSenha: sucesso encerra a sessão de recuperação; 401/403 é link inválido; outro erro é falha', async () => {
@@ -151,15 +150,19 @@ describe('serviço de autenticação (Supabase, com cliente falso)', () => {
     expect(await a.servico.definirNovaSenha('x'.repeat(12))).toEqual({ tipo: 'erro' });
   });
 
-  it('criarConta: com sessão segue; sem sessão pede confirmação de e-mail; erro e exceção viram "erro"', async () => {
+  it('definirSenhaConvite: com sessão troca a senha; sem sessão não troca nada; erro e exceção viram "erro"', async () => {
     const a = cliente();
-    expect(await a.servico.criarConta({ email: 'a@exemplo.test', senha: 'senha longa 123' })).toEqual({ tipo: 'ok' });
-    expect(a.auth.signUp).toHaveBeenCalledWith({ email: 'a@exemplo.test', password: 'senha longa 123' });
-    a.auth.signUp.mockResolvedValue({ data: { session: null }, error: null });
-    expect(await a.servico.criarConta({ email: 'a@exemplo.test', senha: 'senha longa 123' })).toEqual({ tipo: 'confirmar-email' });
-    a.auth.signUp.mockResolvedValue({ data: {}, error: { message: 'x' } as Resp });
-    expect(await a.servico.criarConta({ email: 'a@exemplo.test', senha: 'senha longa 123' })).toEqual({ tipo: 'erro' });
-    a.auth.signUp.mockRejectedValue(new Error('rede'));
-    expect(await a.servico.criarConta({ email: 'a@exemplo.test', senha: 'senha longa 123' })).toEqual({ tipo: 'erro' });
+    expect(await a.servico.definirSenhaConvite('senha longa 123')).toEqual({ tipo: 'ok' });
+    expect(a.auth.updateUser).toHaveBeenCalledWith({ password: 'senha longa 123' });
+    expect(a.auth.signUp).not.toHaveBeenCalled(); // cadastro público desligado: o app nunca chama signUp
+    a.auth.updateUser.mockClear();
+    a.auth.getSession.mockResolvedValue({ data: { session: null } });
+    expect(await a.servico.definirSenhaConvite('senha longa 123')).toEqual({ tipo: 'sem-sessao' });
+    expect(a.auth.updateUser).not.toHaveBeenCalled();
+    a.auth.getSession.mockResolvedValue({ data: { session: { x: 1 } } });
+    a.auth.updateUser.mockResolvedValue({ data: {}, error: { message: 'x' } as Resp });
+    expect(await a.servico.definirSenhaConvite('senha longa 123')).toEqual({ tipo: 'erro' });
+    a.auth.updateUser.mockRejectedValue(new Error('rede'));
+    expect(await a.servico.definirSenhaConvite('senha longa 123')).toEqual({ tipo: 'erro' });
   });
 });

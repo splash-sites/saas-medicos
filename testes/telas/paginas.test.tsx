@@ -15,7 +15,6 @@ import PaginaEscolherConsultorio from '@/app/(equipe)/escolher-consultorio/page'
 import PaginaEntrar from '@/app/(auth)/entrar/page';
 import PaginaCodigo from '@/app/(auth)/2fa/page';
 import PaginaConfigurarMfa from '@/app/(auth)/2fa/configurar/page';
-import PaginaConvite from '@/app/(auth)/convite/[token]/page';
 import PaginaRecuperarSenha from '@/app/(auth)/recuperar-senha/page';
 import PaginaNovaSenha from '@/app/(auth)/nova-senha/page';
 import NaoEncontrada from '@/app/not-found';
@@ -90,21 +89,10 @@ describe('páginas de entrada', () => {
     await screen.findByAltText(/QR code/);
   });
 
-  it('convite: token no formato certo mostra o passo 1; token estranho mostra a tela única de convite inválido', async () => {
-    const a = desenhar(await PaginaConvite({ params: Promise.resolve({ token: TOKEN }) }));
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Você recebeu um convite');
-    a.unmount();
-    render(await PaginaConvite({ params: Promise.resolve({ token: '../../etc/passwd' }) }));
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Este convite não está mais válido');
-  });
-
-  it('recuperar senha e nova senha (com código curto demais ou ausente vira link sem código)', async () => {
+  it('recuperar senha e nova senha (a nova senha não recebe mais código na URL)', async () => {
     desenhar(await PaginaRecuperarSenha());
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Esqueceu a senha?');
-    const el = await PaginaNovaSenha({ searchParams: Promise.resolve({ code: 'x'.repeat(600) }) });
-    expect(el.props.codigo).toBeNull();
-    expect((await PaginaNovaSenha({ searchParams: Promise.resolve({ code: 'abc' }) })).props.codigo).toBe('abc');
-    expect((await PaginaNovaSenha({ searchParams: Promise.resolve({ code: ['a', 'b'] }) })).props.codigo).toBeNull();
+    expect(PaginaNovaSenha().props).toEqual({});
   });
 
   it('não encontrado: uma resposta só, sem dizer se existe ou se é de outro consultório', () => {

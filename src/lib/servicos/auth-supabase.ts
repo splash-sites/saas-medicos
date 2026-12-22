@@ -111,11 +111,11 @@ export function criarServicoAuth(criarCliente: CriarCliente = clientePadrao, ori
       }
     },
 
-    async validarLinkRecuperacao(codigo) {
+    async validarLinkRecuperacao() {
       try {
-        if (!codigo) return 'invalido';
-        const { error } = await sb().auth.exchangeCodeForSession(codigo);
-        return error ? 'invalido' : 'valido';
+        // /auth/confirmar já trocou token_hash por sessão (cookie). Sem sessão: link vencido, usado ou não aberto.
+        const { data } = await sb().auth.getSession();
+        return data.session ? 'valido' : 'invalido';
       } catch {
         return 'invalido';
       }
@@ -133,12 +133,12 @@ export function criarServicoAuth(criarCliente: CriarCliente = clientePadrao, ori
       }
     },
 
-    async criarConta({ email, senha }) {
+    async definirSenhaConvite(senha) {
       try {
-        const { data, error } = await sb().auth.signUp({ email, password: senha });
-        if (error) return { tipo: 'erro' };
-        // Sem sessão: o projeto exige confirmar o e-mail antes de entrar.
-        return data.session ? { tipo: 'ok' } : { tipo: 'confirmar-email' };
+        const { data } = await sb().auth.getSession();
+        if (!data.session) return { tipo: 'sem-sessao' };
+        const { error } = await sb().auth.updateUser({ password: senha });
+        return error ? { tipo: 'erro' } : { tipo: 'ok' };
       } catch {
         return { tipo: 'erro' };
       }

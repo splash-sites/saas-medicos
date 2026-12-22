@@ -135,7 +135,7 @@ describe('Server Actions: E2E contra o servidor de produção (4.8)', () => {
   });
 
   it('as páginas saem com CSP de produção (sem unsafe-inline) e sem atributo style no HTML', async () => {
-    for (const caminho of ['/entrar', '/recuperar-senha', '/convite/' + 'A'.repeat(43)]) {
+    for (const caminho of ['/entrar', '/recuperar-senha', '/convite']) {
       const r = await fetch(`${BASE}${caminho}`);
       expect(r.status, caminho).toBe(200);
       const csp = r.headers.get('content-security-policy') ?? '';

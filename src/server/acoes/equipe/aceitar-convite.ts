@@ -10,7 +10,7 @@ export const aceitarConvite = acao({
   nome: 'aceitarConvite',
   entrada: aceitarConviteEntrada,
   escopo: 'usuario',
-  limite: () => ({ tipo: 'aceitar_convite', maximo: 10, janelaSegundos: 900 }),
+  limite: () => ({ tipo: 'aceitar_convite' }),
   executar: async ({ entrada, tx }) => {
     const r = await tx.query<{ id: string }>('select app.aceitar_convite($1) as id', [hashToken(entrada.token)]);
     const id = r.rows[0]?.id;

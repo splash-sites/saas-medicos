@@ -20,8 +20,9 @@ const TOKEN_DEMO = 'A'.repeat(43);
  * Estados por endereço: /demo/equipe?estado=vazio. Só existe em desenvolvimento (arquivos *.dev.tsx).
  */
 export function Demonstracao({ tela, estado }: { tela: TelaDemo; estado: string }) {
+  const vencido = tela === 'nova-senha' && estado === 'vencido';
   // A tela do código só aparece se o serviço disser que já existe um fator; as outras partem de "sem fator".
-  const servicos = useMemo(() => criarServicosDemo(undefined, tela === 'codigo' ? 'codigo' : 'configurar'), [tela]);
+  const servicos = useMemo(() => criarServicosDemo(undefined, tela === 'codigo' ? 'codigo' : 'configurar', vencido), [tela, vencido]);
   return <ProvedorServicos servicos={servicos}>{renderizar(tela, estado)}</ProvedorServicos>;
 }
 
@@ -51,7 +52,7 @@ function renderizar(tela: TelaDemo, estado: string) {
     case 'recuperar-senha':
       return <FormularioPedidoSenha />;
     case 'nova-senha':
-      return <FormularioNovaSenha codigo={estado === 'vencido' ? 'vencido' : 'codigo-demo'} />;
+      return <FormularioNovaSenha />;
     case 'consultorio':
       return <EscolherConsultorio consultorios={estado === 'nenhum' ? [] : estado === 'um' ? [CONSULTORIO_EXEMPLO] : [CONSULTORIO_EXEMPLO, CONSULTORIO_OUTRO]} />;
     case 'painel':

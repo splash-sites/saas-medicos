@@ -79,8 +79,8 @@ export function FormularioPedidoSenha() {
   );
 }
 
-/** Nova senha, aberta pelo link do e-mail (`codigo` vem do endereço). Link vencido ou usado: uma tela só. */
-export function FormularioNovaSenha({ codigo }: { codigo: string | null }) {
+/** Nova senha, aberta depois de /auth/confirmar (sessão de recuperação em cookie). Link vencido ou usado: uma tela só. */
+export function FormularioNovaSenha() {
   const { auth } = useServicos();
   const [etapa, setEtapa] = useState<'verificando' | 'nova' | 'link-invalido' | 'feito'>('verificando');
   const [senha, setSenha] = useState('');
@@ -90,13 +90,13 @@ export function FormularioNovaSenha({ codigo }: { codigo: string | null }) {
 
   useEffect(() => {
     let vivo = true;
-    auth.validarLinkRecuperacao(codigo).then((r) => {
+    auth.validarLinkRecuperacao().then((r) => {
       if (vivo) setEtapa(r === 'valido' ? 'nova' : 'link-invalido');
     });
     return () => {
       vivo = false;
     };
-  }, [auth, codigo]);
+  }, [auth]);
 
   const tamanhoOk = senha.length >= 12;
   const iguaisOk = senha.length > 0 && senha === senha2;

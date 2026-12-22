@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { useServicos } from '@/lib/servicos/contexto';
 import { AUTH, LINKS_LEGAIS, SEGURANCA, rotuloPapeis } from '@/lib/textos';
@@ -8,25 +8,27 @@ import type { Papel } from '@/lib/validacao/comum';
 import { Alerta, BotaoEnvio, CampoSenha, CascaAuth, RodapeLegal, Requisitos, Rotulo } from '../ui';
 import { FluxoMfaConfigurar } from './mfa';
 
-/** O que o servidor consegue mostrar do convite antes do login (hoje nada: falta a consulta pública, ver DECISOES.md). */
+/** O que a consulta pública mostra do convite antes do login. O e-mail vem MASCARADO (ma***@exemplo.com). */
 export interface DadosConvite {
   consultorio: string;
   papeis: Papel[];
   email: string;
 }
 
-type Etapa = 'senha' | 'mfa' | 'invalido';
-const EMAIL_SIMPLES = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+type Etapa = 'senha' | 'mfa' | 'invalido' | 'entrar';
 
-export function FluxoConvite({ token, convite = null, tokenValido = true }: { token: string; convite?: DadosConvite | null; tokenValido?: boolean }) {
+/**
+ * `existente`: o e-mail já tinha conta (o link do e-mail é só /convite#token). Não se cria nem se troca senha:
+ * se já há sessão com código de segurança, aceita direto; senão, manda entrar primeiro.
+ */
+export function FluxoConvite({ token, convite = null, tokenValido = true, existente = false }: { token: string; convite?: DadosConvite | null; tokenValido?: boolean; existente?: boolean }) {
   const { auth, acoes } = useServicos();
   const router = useRouter();
   const [etapa, setEtapa] = useState<Etapa>(tokenValido ? 'senha' : 'invalido');
-  const [email, setEmail] = useState(convite?.email ?? '');
   const [senha, setSenha] = useState('');
   const [senha2, setSenha2] = useState('');
   const [carregando, setCarregando] = useState(false);
-  const [aviso, setAviso] = useState<'nenhum' | 'dados' | 'senha' | 'falha' | 'confirmar-email'>('nenhum');
+  const [aviso, setAviso] = useState<'nenhum' | 'senha' | 'falha' | 'sem-sessao'>('nenhum');
 
   const tamanhoOk = senha.length >= 12;
   const iguaisOk = senha.length > 0 && senha === senha2;
@@ -34,14 +36,13 @@ export function FluxoConvite({ token, convite = null, tokenValido = true }: { to
   async function continuar(evento: FormEvent) {
     evento.preventDefault();
     if (carregando) return;
-    if (!EMAIL_SIMPLES.test(email.trim())) return setAviso('dados');
     if (!tamanhoOk || !iguaisOk) return setAviso('senha');
     setAviso('nenhum');
     setCarregando(true);
-    const r = await auth.criarConta({ email: email.trim().toLowerCase(), senha });
+    const r = await auth.definirSenhaConvite(senha);
     setCarregando(false);
     if (r.tipo === 'ok') setEtapa('mfa');
-    else setAviso(r.tipo === 'confirmar-email' ? 'confirmar-email' : 'falha');
+    else setAviso(r.tipo === 'sem-sessao' ? 'sem-sessao' : 'falha');
   }
 
   /** Depois do código certo: o servidor confere o token, o e-mail e a validade. Qualquer recusa vira a mesma tela. */
@@ -56,6 +57,41 @@ export function FluxoConvite({ token, convite = null, tokenValido = true }: { to
       return true;
     }
     return false;
+  }
+
+  const jaTentou = useRef(false);
+  useEffect(() => {
+    if (!existente || !tokenValido || jaTentou.current) return;
+    jaTentou.current = true;
+    auth.situacaoMfa().then(async (situacao) => {
+      if (situacao === 'pronto') {
+        if (!(await aceitar())) setEtapa('entrar');
+      } else setEtapa('entrar');
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  if (existente && etapa === 'senha') {
+    return (
+      <CascaAuth legal>
+        <section className="cartao" aria-labelledby="titulo-ver">
+          <h1 id="titulo-ver" className="so-leitor">{AUTH.convite.tituloGenerico}</h1>
+          <p role="status" className="sem-margem">{AUTH.convite.carregandoConvite}</p>
+        </section>
+      </CascaAuth>
+    );
+  }
+
+  if (etapa === 'entrar') {
+    return (
+      <CascaAuth legal>
+        <section className="cartao" aria-labelledby="titulo-ent">
+          <h1 id="titulo-ent">{AUTH.convite.entrarPrimeiro.titulo}</h1>
+          <p className="lead">{AUTH.convite.entrarPrimeiro.texto}</p>
+          <a className="botao cheio" href="/entrar">{AUTH.convite.entrarPrimeiro.entrar}</a>
+        </section>
+      </CascaAuth>
+    );
   }
 
   if (etapa === 'invalido') {
@@ -110,30 +146,18 @@ export function FluxoConvite({ token, convite = null, tokenValido = true }: { to
           )}
         </p>
         {aviso === 'senha' ? <Alerta tipo="erro" titulo={t.erroSenha.titulo}>{t.erroSenha.texto}</Alerta> : null}
-        {aviso === 'dados' ? <Alerta tipo="erro" titulo={t.erroDados.titulo}>{t.erroDados.texto}</Alerta> : null}
         {aviso === 'falha' ? <Alerta tipo="erro" titulo={t.falha.titulo}>{t.falha.texto}</Alerta> : null}
-        {aviso === 'confirmar-email' ? <Alerta tipo="info" titulo={t.confirmarEmail.titulo}>{t.confirmarEmail.texto}</Alerta> : null}
+        {aviso === 'sem-sessao' ? <Alerta tipo="erro" titulo={t.semSessao.titulo}>{t.semSessao.texto}</Alerta> : null}
         <form onSubmit={continuar} noValidate>
-          <div className="campo">
-            <Rotulo id="email">{t.email}</Rotulo>
-            <input
-              className="entrada"
-              id="email"
-              name="email"
-              type="email"
-              autoComplete="username"
-              inputMode="email"
-              autoCapitalize="none"
-              spellCheck={false}
-              value={email}
-              readOnly={!!convite}
-              onChange={(e) => setEmail(e.target.value)}
-              aria-describedby="aj-email"
-            />
-            <p className="ajuda" id="aj-email">
-              {convite ? t.emailAjuda : t.emailAjudaLivre}
-            </p>
-          </div>
+          {convite ? (
+            <div className="campo">
+              <Rotulo id="email">{t.email}</Rotulo>
+              <input className="entrada" id="email" name="email" type="text" autoComplete="off" readOnly value={convite.email} aria-describedby="aj-email" />
+              <p className="ajuda" id="aj-email">
+                {t.emailAjuda}
+              </p>
+            </div>
+          ) : null}
           <CampoSenha id="nova" rotulo={t.senha} valor={senha} aoMudar={setSenha} autoComplete="new-password" ajuda={t.senhaAjuda} descritoPor="requisitos-convite">
             <div id="requisitos-convite">
               <Requisitos tamanhoOk={tamanhoOk} iguaisOk={iguaisOk} />

@@ -12,6 +12,7 @@ const esquema = z.object({
   APP_URL: z.url(),
   /** CA do pooler do Supabase (PEM). Se existir, a conexão confere o certificado (M-2). */
   DATABASE_SSL_CA: z.string().min(1).optional(),
+  /** Chave de serviço (Admin API do Auth). Só em src/server/admin/. Sem ela, o convite é criado mas o e-mail não sai. */
   SUPABASE_SECRET_KEY: z.string().min(1).optional(),
   SUPABASE_JWT_ISSUER: z.string().min(1).optional(),
   SUPABASE_JWKS_URL: z.string().min(1).optional(),

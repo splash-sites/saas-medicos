@@ -49,9 +49,13 @@ export async function carregarEquipe(banco: Banco, identidade: Identidade, consu
         order by criado_em, id`,
       [consultorioId],
     );
+    // E-mail só para admin (a função confere o papel); para os demais volta vazio e a tela segue sem e-mail.
+    const emails = await tx.query<{ membro_id: string; email: string }>('select membro_id, email from app.emails_da_equipe($1)', [consultorioId]);
+    const emailDe = new Map(emails.rows.map((e) => [e.membro_id, e.email]));
     return {
       membros: membros.rows.map((m) => ({
         id: m.id,
+        ...(emailDe.has(m.id) ? { email: emailDe.get(m.id)! } : {}),
         nome: m.nome,
         papeis: m.papeis,
         ativo: m.ativo,

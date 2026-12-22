@@ -229,8 +229,8 @@ describe('profissionais', () => {
 describe('limites de requisição (I-1)', () => {
   const dono = (chave: string, max: number, janela: number) =>
     c.pg.query<{ ok: boolean }>('select app.consumir_limite($1, $2, $3) as ok', [chave, max, janela]).then((r) => r.rows[0]!.ok);
-  const usuario = (quem: string, tipo: string, max: number, janela: number, aal = 'aal2') =>
-    comoPerfil(c.pg, como(quem, aal), async (tx) => (await tx.query<{ ok: boolean }>('select app.consumir_limite_usuario($1, $2, $3) as ok', [tipo, max, janela])).rows[0]!.ok);
+  const usuario = (quem: string, tipo: string, aal = 'aal2') =>
+    comoPerfil(c.pg, como(quem, aal), async (tx) => (await tx.query<{ ok: boolean }>('select app.consumir_limite_usuario($1) as ok', [tipo])).rows[0]!.ok);
 
   it('função interna (chave livre): permite até o máximo, bloqueia depois, e reinicia a janela vencida', async () => {
     const chave = `teste-${randomUUID()}`;
@@ -256,19 +256,27 @@ describe('limites de requisição (I-1)', () => {
     await expect(comoAnonimo(c.pg, (tx) => tx.query(`select app.consumir_limite('x', 1, 1)`))).rejects.toMatchObject({ code: '42501' });
   });
 
-  it('a função do usuário monta a chave com o PRÓPRIO id: cada pessoa tem o seu contador', async () => {
-    expect(await usuario(c.usuarios.medicoA, 'aceitar_convite', 1, 3600)).toBe(true);
-    expect(await usuario(c.usuarios.medicoA, 'aceitar_convite', 1, 3600)).toBe(false);
-    expect(await usuario(c.usuarios.secretariaA, 'aceitar_convite', 1, 3600)).toBe(true); // outro usuário, contador próprio
+  it('a função do usuário monta a chave com o PRÓPRIO id e usa máximo e janela FIXOS por tipo (R2-2)', async () => {
+    const resultados: boolean[] = [];
+    for (let i = 0; i < 11; i++) resultados.push(await usuario(c.usuarios.medicoA, 'aceitar_convite')); // máximo fixo: 10
+    expect(resultados.slice(0, 10).every(Boolean)).toBe(true);
+    expect(resultados[10]).toBe(false);
+    expect(await usuario(c.usuarios.secretariaA, 'aceitar_convite')).toBe(true); // outro usuário, contador próprio
     const chaves = await c.pg.query<{ chave: string }>(`select chave from app.limites_requisicao where chave like 'aceitar_convite:%'`);
     expect(chaves.rows.map((x) => x.chave).sort()).toEqual([`aceitar_convite:${c.usuarios.medicoA}`, `aceitar_convite:${c.usuarios.secretariaA}`].sort());
   });
 
+  it('quem chama não escolhe mais máximo nem janela: a assinatura antiga deixou de existir', async () => {
+    await expect(
+      comoPerfil(c.pg, como(c.usuarios.medicoA), (tx) => tx.query(`select app.consumir_limite_usuario('criar_consultorio', 100000, 1)`)),
+    ).rejects.toMatchObject({ code: '42883' });
+  });
+
   it('a função do usuário exige aal2, login e um tipo da lista fixa', async () => {
-    await expect(usuario(c.usuarios.medicoA, 'aceitar_convite', 1, 60, 'aal1')).rejects.toMatchObject({ code: '42501' });
-    await expect(comoPerfil(c.pg, { sub: null, aal: 'aal2', papel: 'authenticated' }, (tx) => tx.query(`select app.consumir_limite_usuario('aceitar_convite', 1, 60)`))).rejects.toMatchObject({ code: '42501' });
-    await expect(usuario(c.usuarios.medicoA, 'chave-inventada', 1, 60)).rejects.toMatchObject({ code: '22023' });
-    await expect(comoAnonimo(c.pg, (tx) => tx.query(`select app.consumir_limite_usuario('aceitar_convite', 1, 60)`))).rejects.toMatchObject({ code: '42501' });
+    await expect(usuario(c.usuarios.medicoA, 'aceitar_convite', 'aal1')).rejects.toMatchObject({ code: '42501' });
+    await expect(comoPerfil(c.pg, { sub: null, aal: 'aal2', papel: 'authenticated' }, (tx) => tx.query(`select app.consumir_limite_usuario('aceitar_convite')`))).rejects.toMatchObject({ code: '42501' });
+    await expect(usuario(c.usuarios.medicoA, 'chave-inventada')).rejects.toMatchObject({ code: '22023' });
+    await expect(comoAnonimo(c.pg, (tx) => tx.query(`select app.consumir_limite_usuario('aceitar_convite')`))).rejects.toMatchObject({ code: '42501' });
   });
 
   it('limpeza: só o serviço executa e só apaga janelas vencidas', async () => {

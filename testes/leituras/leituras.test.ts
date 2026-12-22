@@ -59,6 +59,14 @@ describe('leituras das telas (sempre como o usuário, sob RLS)', () => {
     expect(json).not.toContain(c.usuarios.adminA);
   });
 
+  it('carregarEquipe: e-mail dos membros (de auth.users) só para admin; os demais papéis recebem a lista sem e-mail', async () => {
+    const admin = await carregarEquipe(banco(), como(c.usuarios.adminA), c.A);
+    expect(admin.membros.every((m) => typeof m.email === 'string' && m.email.includes('@'))).toBe(true);
+    const medico = await carregarEquipe(banco(), como(c.usuarios.medicoA), c.A);
+    expect(medico.membros.length).toBeGreaterThanOrEqual(4);
+    expect(medico.membros.some((m) => 'email' in m)).toBe(false);
+  });
+
   it('carregarEquipe: convite aceito, revogado ou vencido não aparece; desativado aparece no fim', async () => {
     const adminA = c.usuarios.adminA;
     const aceito = await criarConviteDireto(c.pg, c.A, adminA, 'aceito@example.com', ['medico'], 'token-aceito-xxxxxxxxxxxxxxxxxxxx');

@@ -56,22 +56,22 @@ describe('nova senha', () => {
   it('verificando o link: mostra "Conferindo o link..." (role status)', () => {
     const s = criarServicosFalsos();
     s.auth.validarLinkRecuperacao.mockImplementation(() => new Promise(() => undefined));
-    desenhar(<FormularioNovaSenha codigo="abc" />, s);
+    desenhar(<FormularioNovaSenha />, s);
     expect(screen.getByRole('status')).toHaveTextContent('Conferindo o link...');
   });
 
   it('link inválido (vencido, usado ou sem código): uma tela só, com "Pedir novo link"', async () => {
     const s = criarServicosFalsos();
     s.auth.validarLinkRecuperacao.mockResolvedValue('invalido');
-    desenhar(<FormularioNovaSenha codigo={null} />, s);
+    desenhar(<FormularioNovaSenha />, s);
     expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Este link não está mais válido');
     expect(screen.getByRole('link', { name: 'Pedir novo link' })).toHaveAttribute('href', '/recuperar-senha');
-    expect(s.auth.validarLinkRecuperacao).toHaveBeenCalledWith(null);
+    expect(s.auth.validarLinkRecuperacao).toHaveBeenCalledWith();
   });
 
   it('senhas diferentes ou curtas: erro e nada é salvo', async () => {
     const s = criarServicosFalsos();
-    const { user } = desenhar(<FormularioNovaSenha codigo="abc" />, s);
+    const { user } = desenhar(<FormularioNovaSenha />, s);
     await screen.findByLabelText('Nova senha');
     await user.type(screen.getByLabelText('Nova senha'), 'uma senha bem longa');
     await user.type(screen.getByLabelText('Repita a nova senha'), 'outra senha bem longa');
@@ -82,7 +82,7 @@ describe('nova senha', () => {
 
   it('salva e avisa que o código do aplicativo continua sendo exigido', async () => {
     const s = criarServicosFalsos();
-    const { user } = desenhar(<FormularioNovaSenha codigo="abc" />, s);
+    const { user } = desenhar(<FormularioNovaSenha />, s);
     await screen.findByLabelText('Nova senha');
     await user.type(screen.getByLabelText('Nova senha'), 'uma senha bem longa');
     await user.type(screen.getByLabelText('Repita a nova senha'), 'uma senha bem longa');
@@ -95,7 +95,7 @@ describe('nova senha', () => {
   it('sessão de recuperação vencida ao salvar: vira a tela de link inválido; erro comum mostra falha fixa', async () => {
     const s = criarServicosFalsos();
     s.auth.definirNovaSenha.mockResolvedValueOnce({ tipo: 'erro' }).mockResolvedValueOnce({ tipo: 'invalido' });
-    const { user } = desenhar(<FormularioNovaSenha codigo="abc" />, s);
+    const { user } = desenhar(<FormularioNovaSenha />, s);
     await screen.findByLabelText('Nova senha');
     await user.type(screen.getByLabelText('Nova senha'), 'uma senha bem longa');
     await user.type(screen.getByLabelText('Repita a nova senha'), 'uma senha bem longa');

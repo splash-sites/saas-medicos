@@ -6,7 +6,7 @@ import { roteador } from '../auxiliares/navegacao-falsa';
 import { criarServicosFalsos, desenhar, recusa } from '../auxiliares/telas';
 
 const TOKEN = 'A'.repeat(43);
-const CONVITE = { consultorio: 'Consultório Exemplo Saúde', papeis: ['secretaria' as const], email: 'marina.oliveira@exemplo.test' };
+const CONVITE = { consultorio: 'Consultório Exemplo Saúde', papeis: ['secretaria' as const], email: 'ma***@exemplo.test' };
 
 async function preencherSenha(user: ReturnType<typeof desenhar>['user'], senha = 'cafe com leite as sete', repeticao = senha) {
   await user.type(screen.getByLabelText('Crie uma senha'), senha);
@@ -35,10 +35,13 @@ describe('aceitar convite', () => {
     expect(screen.getByText('[CONTATO]')).toBeInTheDocument();
   });
 
-  it('sem consulta pública do convite: título genérico e e-mail digitável', () => {
+  it('e-mail do convite aparece mascarado; sem dados do convite: título genérico e nenhum campo de e-mail', () => {
+    const a = desenhar(<FluxoConvite token={TOKEN} convite={CONVITE} />);
+    expect(screen.getByLabelText('E-mail do convite')).toHaveValue('ma***@exemplo.test');
+    a.unmount();
     desenhar(<FluxoConvite token={TOKEN} />);
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Você recebeu um convite');
-    expect(screen.getByLabelText('E-mail do convite')).not.toHaveAttribute('readonly');
+    expect(screen.queryByLabelText('E-mail do convite')).toBeNull();
   });
 
   it('requisitos da senha marcam sozinhos; senha curta ou diferente mostra erro e não chama o servidor', async () => {
@@ -49,25 +52,16 @@ describe('aceitar convite', () => {
     await preencherSenha(user, 'curta', 'curta');
     await user.click(screen.getByRole('button', { name: 'Continuar' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Revise a senha.Use pelo menos 12 caracteres e digite a mesma senha nos dois campos.');
-    expect(s.auth.criarConta).not.toHaveBeenCalled();
+    expect(s.auth.definirSenhaConvite).not.toHaveBeenCalled();
     await user.clear(screen.getByLabelText('Crie uma senha'));
     await user.type(screen.getByLabelText('Crie uma senha'), 'uma frase bem longa');
     expect(requisitos).toHaveClass('ok');
     expect(screen.getByText('As duas senhas são iguais').closest('li')).not.toHaveClass('ok');
   });
 
-  it('e-mail inválido (convite sem dados): pede para revisar', async () => {
-    const s = criarServicosFalsos();
-    const { user } = desenhar(<FluxoConvite token={TOKEN} />, s);
-    await preencherSenha(user);
-    await user.click(screen.getByRole('button', { name: 'Continuar' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Revise os dados.');
-    expect(s.auth.criarConta).not.toHaveBeenCalled();
-  });
-
   it('carregando: botão "Salvando..." desativado enquanto cria a conta', async () => {
     const s = criarServicosFalsos();
-    s.auth.criarConta.mockImplementation(() => new Promise(() => undefined));
+    s.auth.definirSenhaConvite.mockImplementation(() => new Promise(() => undefined));
     const { user } = desenhar(<FluxoConvite token={TOKEN} convite={CONVITE} />, s);
     await preencherSenha(user);
     await user.click(screen.getByRole('button', { name: 'Continuar' }));
@@ -81,7 +75,7 @@ describe('aceitar convite', () => {
     const { user } = desenhar(<FluxoConvite token={TOKEN} convite={CONVITE} />, s);
     await preencherSenha(user);
     await user.click(screen.getByRole('button', { name: 'Continuar' }));
-    expect(s.auth.criarConta).toHaveBeenCalledWith({ email: 'marina.oliveira@exemplo.test', senha: 'cafe com leite as sete' });
+    expect(s.auth.definirSenhaConvite).toHaveBeenCalledWith('cafe com leite as sete');
     expect(await screen.findByRole('heading', { level: 1, name: 'Ative o código de segurança' })).toBeInTheDocument();
     expect(screen.getByRole('list', { name: 'Passos do convite' })).toHaveTextContent('2. Código de segurança');
     await screen.findByAltText(/QR code/);
@@ -118,19 +112,43 @@ describe('aceitar convite', () => {
     expect(roteador.replace).not.toHaveBeenCalled();
   });
 
-  it('projeto exige confirmar o e-mail: aviso informativo e fica no passo 1', async () => {
+  it('sem sessão do link (não passou por /auth/confirmar): pede para abrir o link do e-mail de novo e fica no passo 1', async () => {
     const s = criarServicosFalsos();
-    s.auth.criarConta.mockResolvedValue({ tipo: 'confirmar-email' });
+    s.auth.definirSenhaConvite.mockResolvedValue({ tipo: 'sem-sessao' });
     const { user } = desenhar(<FluxoConvite token={TOKEN} convite={CONVITE} />, s);
     await preencherSenha(user);
     await user.click(screen.getByRole('button', { name: 'Continuar' }));
-    expect(await screen.findByRole('status')).toHaveTextContent('Confirme seu e-mail.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Abra o link do e-mail de novo.');
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Você foi convidado(a)');
+  });
+
+  it('conta que já existe: com sessão e código ativo aceita direto, sem pedir senha', async () => {
+    const s = criarServicosFalsos();
+    s.auth.situacaoMfa.mockResolvedValue('pronto');
+    desenhar(<FluxoConvite token={TOKEN} convite={CONVITE} existente />, s);
+    await waitFor(() => expect(roteador.replace).toHaveBeenCalledWith('/'));
+    expect(s.acoes.aceitarConvite).toHaveBeenCalledWith({ token: TOKEN });
+    expect(s.auth.definirSenhaConvite).not.toHaveBeenCalled();
+  });
+
+  it('conta que já existe, sem sessão (ou convite recusado): manda entrar primeiro e nunca troca a senha', async () => {
+    const s = criarServicosFalsos();
+    s.auth.situacaoMfa.mockResolvedValue('sem-sessao');
+    const a = desenhar(<FluxoConvite token={TOKEN} convite={CONVITE} existente />, s);
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Entre na sua conta para aceitar o convite.');
+    expect(screen.getByRole('link', { name: 'Entrar' })).toHaveAttribute('href', '/entrar');
+    expect(s.auth.definirSenhaConvite).not.toHaveBeenCalled();
+    a.unmount();
+    const s2 = criarServicosFalsos();
+    s2.auth.situacaoMfa.mockResolvedValue('pronto');
+    s2.acoes.aceitarConvite.mockResolvedValue(recusa('LIMITE_EXCEDIDO'));
+    desenhar(<FluxoConvite token={TOKEN} convite={CONVITE} existente />, s2);
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Entre na sua conta para aceitar o convite.');
   });
 
   it('falha ao criar a conta: mensagem fixa', async () => {
     const s = criarServicosFalsos();
-    s.auth.criarConta.mockResolvedValue({ tipo: 'erro' });
+    s.auth.definirSenhaConvite.mockResolvedValue({ tipo: 'erro' });
     const { user } = desenhar(<FluxoConvite token={TOKEN} convite={CONVITE} />, s);
     await preencherSenha(user);
     await user.click(screen.getByRole('button', { name: 'Continuar' }));

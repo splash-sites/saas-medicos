@@ -40,7 +40,7 @@ describe('regras de segurança da tela', () => {
   });
 
   it('a página do convite não manda referrer e as páginas de equipe/consultório não são de acesso aberto (cada uma chama o guarda)', () => {
-    expect(readFileSync(join(SRC, 'app', '(auth)', 'convite', '[token]', 'page.tsx'), 'utf8')).toContain("referrer: 'no-referrer'");
+    expect(readFileSync(join(SRC, 'app', '(auth)', 'convite', 'page.tsx'), 'utf8')).toContain("referrer: 'no-referrer'");
     for (const pagina of ['(equipe)/(com-menu)/page.tsx', '(equipe)/(com-menu)/equipe/page.tsx', '(equipe)/(com-menu)/layout.tsx', '(equipe)/escolher-consultorio/page.tsx']) {
       expect(readFileSync(join(SRC, 'app', pagina), 'utf8'), pagina).toMatch(/carregarConta|carregarContexto/);
     }
@@ -115,11 +115,11 @@ describe('textos aprovados pela Vera (não mudar sem passar por ela)', () => {
   });
 
   it('ajustes da rodada 2 da Vera, exatamente como propostos', () => {
-    expect(AUTH.convite.confirmarEmail.texto).toBe('Enviamos uma mensagem de confirmação para o e-mail do convite. Abra essa mensagem e clique no link. Depois, abra de novo o link do convite para continuar. Não chegou? Olhe a caixa de spam e espere alguns minutos.');
     expect(EQUIPE.convite.naoEntregue.texto).toBe('O convite aparece na lista como pendente, mas a pessoa não recebeu a mensagem. Cancele esse convite e envie outro em alguns minutos. Se continuar, escreva para a Splash em [CONTATO].');
     expect(EQUIPE.refazer.feito).toBe('Pedido registrado. A Splash vai refazer o código depois de confirmar o pedido com você.');
     expect(PAINEL.prontoTexto).not.toMatch(/segurança/);
     expect(PAINEL.prontoTexto).toContain('Por enquanto, você já pode entrar e organizar a equipe.');
+    expect(PAINEL.prontoTextoSemEquipe).toContain('aparecem no menu, conforme o seu papel, à medida que forem liberados.');
     expect(CONSULTORIO.nenhumLead).toBe('Peça a um administrador do consultório para convidar você de novo.');
     expect(JSON.stringify(AUTH.convite)).not.toContain('Seu nome completo');
   });

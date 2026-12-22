@@ -13,7 +13,7 @@ export type ResultadoPrepararMfa = { tipo: 'ok'; fatorId: string; qrCode: string
 
 export type ResultadoCodigo = { tipo: 'ok' } | { tipo: 'codigo' } | { tipo: 'limite' } | { tipo: 'erro' };
 
-export type ResultadoCriarConta = { tipo: 'ok' } | { tipo: 'confirmar-email' } | { tipo: 'erro' };
+export type ResultadoSenhaConvite = { tipo: 'ok' } | { tipo: 'sem-sessao' } | { tipo: 'erro' };
 
 export type ResultadoNovaSenha = { tipo: 'ok' } | { tipo: 'invalido' } | { tipo: 'erro' };
 
@@ -32,10 +32,14 @@ export interface ServicoAuth {
   sair(): Promise<void>;
   /** Sempre "ok" para o usuário, exista a conta ou não; "erro" só se o pedido nem saiu do navegador. */
   pedirNovaSenha(email: string): Promise<{ tipo: 'ok' } | { tipo: 'erro' }>;
-  /** Troca o código do link do e-mail por uma sessão de recuperação. */
-  validarLinkRecuperacao(codigo: string | null): Promise<'valido' | 'invalido'>;
+  /** O link do e-mail já foi confirmado no servidor (/auth/confirmar, token_hash + verifyOtp): aqui só se vê se há sessão de recuperação. */
+  validarLinkRecuperacao(): Promise<'valido' | 'invalido'>;
   definirNovaSenha(senha: string): Promise<ResultadoNovaSenha>;
-  criarConta(dados: { email: string; senha: string }): Promise<ResultadoCriarConta>;
+  /**
+   * Conta NOVA do convite: o servidor já a criou (Admin API) e confirmou o e-mail, com sessão. Aqui só se define a senha.
+   * Sem sessão: o link não passou por /auth/confirmar (ou venceu).
+   */
+  definirSenhaConvite(senha: string): Promise<ResultadoSenhaConvite>;
 }
 
 export interface Servicos {

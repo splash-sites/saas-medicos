@@ -20,7 +20,7 @@ export function criarServicosFalsos(): { auth: { [K in keyof ServicoAuth]: Retur
       pedirNovaSenha: vi.fn(async () => ({ tipo: 'ok' })),
       validarLinkRecuperacao: vi.fn(async () => 'valido'),
       definirNovaSenha: vi.fn(async () => ({ tipo: 'ok' })),
-      criarConta: vi.fn(async () => ({ tipo: 'ok' })),
+      definirSenhaConvite: vi.fn(async () => ({ tipo: 'ok' })),
     },
     acoes: {
       criarConsultorio: ok({ consultorioId: 'c1' }),

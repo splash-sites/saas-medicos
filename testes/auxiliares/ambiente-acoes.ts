@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeAll } from 'vitest';
 import { definirFonteSessao } from '@/server/auth/sessao';
+import { definirAdminAuth } from '@/server/admin/auth-admin';
 import { definirEntregador, type ConviteParaEntregar } from '@/server/convites/entrega';
 import { definirBanco } from '@/server/db/conexao';
 import { criarCenario, type Cenario } from './cenario';
@@ -23,6 +24,8 @@ export function prepararAmbienteAcoes(): AmbienteAcoes {
     ambiente.banco = bancoComContagem(bancoDePGlite(ambiente.c.pg));
     definirBanco(ambiente.banco);
     definirFonteSessao(ambiente.sessao);
+    // Dublê da Admin API: nenhuma chamada de rede e nenhuma chave de serviço nos testes.
+    definirAdminAuth({ gerarLinkConvite: async () => ({ tipo: 'novo', tokenHash: 'hash_de_teste_0123456789' }) });
     definirEntregador(async (convite) => {
       ambiente.entregues.push(convite);
       return true;
@@ -38,6 +41,7 @@ export function prepararAmbienteAcoes(): AmbienteAcoes {
   afterAll(async () => {
     definirBanco(null);
     definirFonteSessao(null);
+    definirAdminAuth(null);
     definirEntregador(null);
     await ambiente.c.pg.close();
   });

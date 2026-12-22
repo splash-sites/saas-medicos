@@ -39,7 +39,7 @@ const esperar = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const ok = <T,>(dados: T): Resultado<T> => ({ ok: true, dados });
 
 /** Auth de mentira: `erro@exemplo.test` falha, `limite@exemplo.test` bloqueia; código 000000 erra e 111111 bloqueia. */
-export function criarAuthDemo(atraso = 500, situacao: 'configurar' | 'codigo' = 'configurar'): ServicoAuth {
+export function criarAuthDemo(atraso = 500, situacao: 'configurar' | 'codigo' = 'configurar', linkVencido = false): ServicoAuth {
   return {
     async entrar(email) {
       await esperar(atraso);
@@ -68,15 +68,15 @@ export function criarAuthDemo(atraso = 500, situacao: 'configurar' | 'codigo' = 
       await esperar(atraso);
       return { tipo: 'ok' };
     },
-    async validarLinkRecuperacao(codigo) {
+    async validarLinkRecuperacao() {
       await esperar(atraso);
-      return codigo === 'vencido' ? 'invalido' : 'valido';
+      return linkVencido ? 'invalido' : 'valido';
     },
     async definirNovaSenha() {
       await esperar(atraso);
       return { tipo: 'ok' };
     },
-    async criarConta() {
+    async definirSenhaConvite() {
       await esperar(atraso);
       return { tipo: 'ok' };
     },
@@ -101,6 +101,6 @@ export function criarAcoesDemo(atraso = 400): AcoesEquipe {
   } as AcoesEquipe;
 }
 
-export function criarServicosDemo(atraso?: number, situacao?: 'configurar' | 'codigo'): Servicos {
-  return { auth: criarAuthDemo(atraso, situacao), acoes: criarAcoesDemo(atraso) };
+export function criarServicosDemo(atraso?: number, situacao?: 'configurar' | 'codigo', linkVencido?: boolean): Servicos {
+  return { auth: criarAuthDemo(atraso, situacao, linkVencido), acoes: criarAcoesDemo(atraso) };
 }

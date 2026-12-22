@@ -9,7 +9,7 @@ export const criarConsultorio = acao({
   nome: 'criarConsultorio',
   entrada: criarConsultorioEntrada,
   escopo: 'usuario',
-  limite: () => ({ tipo: 'criar_consultorio', maximo: 5, janelaSegundos: 3600 }),
+  limite: () => ({ tipo: 'criar_consultorio' }),
   executar: async ({ entrada, tx }) => {
     const r = await tx.query<{ id: string }>('select app.criar_consultorio($1, $2, $3, $4) as id', [
       entrada.nome,

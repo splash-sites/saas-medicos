@@ -6,7 +6,7 @@ export function tipoDaRota(caminho: string): TipoRota {
   if (caminho.startsWith('/api/publico')) return 'publico';
   if (caminho.startsWith('/api/')) return 'api';
   // Páginas com segredo na URL (convite) ou no retorno do e-mail (nova senha): nada de Referer para outro site.
-  if (caminho === '/convite' || caminho.startsWith('/convite/') || caminho === '/nova-senha') return 'token';
+  if (caminho === '/convite' || caminho.startsWith('/convite/') || caminho === '/nova-senha' || caminho.startsWith('/auth/')) return 'token';
   return 'equipe';
 }
 

@@ -130,26 +130,30 @@ export const AUTH = {
     tituloGenerico: 'Você recebeu um convite',
     leadComPapel: 'Seu papel será',
     leadComPapelFim: 'Crie sua senha para começar.',
-    leadGenerico: 'Use o e-mail para o qual o convite foi enviado e crie sua senha para começar.',
+    leadGenerico: 'Crie sua senha para começar.',
     email: 'E-mail do convite',
-    emailAjuda: 'Este é o e-mail da sua conta. Ele não pode ser trocado aqui.',
-    emailAjudaLivre: 'Digite o mesmo e-mail que recebeu o convite.',
+    emailAjuda: 'Mostramos só parte do e-mail, por segurança. Ele não pode ser trocado aqui.',
     senha: 'Crie uma senha',
     senhaAjuda: 'Uma frase longa é mais segura e mais fácil de lembrar. Exemplo: "cafe com leite as sete".',
     repita: 'Repita a senha',
     erroSenha: { titulo: 'Revise a senha.', texto: 'Use pelo menos 12 caracteres e digite a mesma senha nos dois campos.' },
-    erroDados: { titulo: 'Revise os dados.', texto: 'Digite um e-mail válido, como nome@clinica.com.br.' },
     ciencia: 'Ao criar sua conta, você confirma que leu o',
     cienciaE: 'e os',
     continuar: 'Continuar',
     salvando: 'Salvando...',
     jaTenhoConta: 'Já tenho conta: entrar',
-    // NOVO (não revisado pela Vera): conta criada, mas o Supabase exige confirmar o e-mail antes de seguir.
-    confirmarEmail: {
-      titulo: 'Confirme seu e-mail.',
-      texto:
-        'Enviamos uma mensagem de confirmação para o e-mail do convite. Abra essa mensagem e clique no link. Depois, abra de novo o link do convite para continuar. Não chegou? Olhe a caixa de spam e espere alguns minutos.',
+    // NOVO (não revisado pela Vera): o link do e-mail não chegou a abrir a sessão (aberto pela metade, vencido ou em outro aparelho sem passar pelo link inteiro).
+    semSessao: {
+      titulo: 'Abra o link do e-mail de novo.',
+      texto: 'Para criar a senha, abra o link que enviamos por e-mail. Se ele já foi usado ou venceu, peça um novo convite a quem convidou você.',
     },
+    // NOVO (não revisado pela Vera): quem já tem conta entra primeiro e depois abre o link do convite outra vez.
+    entrarPrimeiro: {
+      titulo: 'Entre na sua conta para aceitar o convite.',
+      texto: 'Seu e-mail já tem conta. Entre com a sua senha e o código de segurança. Depois, abra de novo o link do convite que recebeu por e-mail.',
+      entrar: 'Entrar',
+    },
+    carregandoConvite: 'Abrindo o convite',
     falha: { titulo: 'Não foi possível continuar.', texto: 'Tente de novo em instantes.' },
   },
   recuperar: {
@@ -231,7 +235,7 @@ export const PAINEL = {
     'Agenda, pacientes, financeiro, documentos e auditoria aparecem no menu à medida que forem liberados. Por enquanto, você já pode entrar e organizar a equipe.',
   // NOVO (não revisado pela Vera): início para quem não vê o item Equipe (secretária, médico, financeiro).
   prontoTextoSemEquipe:
-    'Agenda, pacientes, financeiro, documentos e auditoria aparecem no menu à medida que forem liberados. Por enquanto, você já pode entrar e usar o painel.',
+    'Agenda, pacientes, financeiro, documentos e auditoria aparecem no menu, conforme o seu papel, à medida que forem liberados. Por enquanto, você já pode entrar e usar o painel.',
   carregando: 'Carregando o painel',
   falhaTrocar: 'Não foi possível trocar de consultório. Tente de novo.',
 } as const;

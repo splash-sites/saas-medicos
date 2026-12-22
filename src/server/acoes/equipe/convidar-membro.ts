@@ -1,5 +1,6 @@
 import { convidarMembroEntrada } from '@/lib/validacao/acoes';
 import { literalPapeis } from '@/lib/validacao/comum';
+import { prepararLinkConvite } from '../../admin/convites';
 import { entregarConvite } from '../../convites/entrega';
 import { gerarToken, hashToken } from '../../cripto/tokens';
 import { acao } from '../acao';
@@ -15,7 +16,7 @@ export const convidarMembro = acao({
   entrada: convidarMembroEntrada,
   escopo: 'consultorio',
   papeis: ['admin'],
-  limite: () => ({ tipo: 'convidar_membro', maximo: 50, janelaSegundos: 3600 }),
+  limite: () => ({ tipo: 'convidar_membro' }),
   executar: async ({ entrada, tx, consultorioId }) => {
     // Já é membro ativo: avisar o admin (mudar papel é com `mudarPapel`).
     const ja = await tx.query<{ ja: boolean }>('select app.email_ja_e_membro($1, $2) as ja', [consultorioId, entrada.email]);
@@ -44,11 +45,15 @@ export const convidarMembro = acao({
     detalhes: { papeis: entrada.papeis },
   }),
   aposCommit: async ({ entrada, consultorioId }, resultado) => {
+    // Conta nova nasce pela Admin API do Supabase (cadastro público desligado); o e-mail é UM só, nosso.
+    const { link, contaNova } = await prepararLinkConvite({ token: resultado.token, email: entrada.email });
     const entregue = await entregarConvite({
       token: resultado.token,
       email: entrada.email,
       consultorioId: consultorioId ?? '',
       expiraEm: resultado.expiraEm,
+      link,
+      contaNova,
     });
     return { conviteId: resultado.conviteId, expiraEm: resultado.expiraEm, entregue };
   },
